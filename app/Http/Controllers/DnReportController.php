@@ -126,10 +126,6 @@ class DnReportController extends Controller
             return response()->json(['status' => false, 'message' => 'Invalid status transition']);
         }
 
-        if ($next === 'signed' && !$report->scan_file) {
-            return response()->json(['status' => false, 'message' => 'Upload scan file before signed stage']);
-        }
-
         $extra = [];
         if ($next === 'handed_to_movers' && $request->post('pic')) {
             $extra['handed_to_movers_pic'] = $request->post('pic');

@@ -100,6 +100,7 @@
                                 <option value="">-- Select Role --</option>
                                 <option value="inbound">Inbound</option>
                                 <option value="outbound">Outbound</option>
+                                <option value="inventory">Inventory</option>
                                 <option value="mobile">Mobile</option>
                             </select>
                         </div>
@@ -179,6 +180,7 @@
                     document.getElementById('role').innerHTML = `
                         <option value="inbound" ${data.role === 'inbound' ? 'selected' : ''}>Inbound</option>
                         <option value="outbound" ${data.role === 'outbound' ? 'selected' : ''}>Outbound</option>
+                        <option value="inventory" ${data.role === 'inventory' ? 'selected' : ''}>Inventory</option>
                         <option value="mobile" ${data.role === 'mobile' ? 'selected' : ''}>Mobile</option>
                     `;
                     document.getElementById('idUser').innerHTML = data.id;

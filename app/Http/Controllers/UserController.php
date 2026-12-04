@@ -29,7 +29,7 @@ class UserController extends Controller
             'email'    => ['required', 'email', 'max:255', Rule::unique('users')->whereNull('deleted_at')],
             'name'     => 'required|string|max:255',
             'password' => 'required|string|min:6',
-            'role'     => 'required|in:inbound,outbound,mobile',
+            'role'     => 'required|in:inbound,outbound,mobile,inventory',
         ]);
 
         if ($validator->fails()) {

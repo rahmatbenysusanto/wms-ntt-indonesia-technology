@@ -79,16 +79,17 @@ class DnReportTest extends TestCase
         $this->assertNotNull($report->handed_to_movers_at);
     }
 
-    public function test_signed_requires_uploaded_scan(): void
+    public function test_signed_does_not_require_uploaded_scan(): void
     {
         Storage::fake('local');
         $report = $this->report(['status' => 'handed_to_movers']);
         $user = $this->user();
 
+        // Scan upload is optional - advancing to signed must not require it.
         $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'signed'])
             ->assertOk()
-            ->assertJson(['status' => false]);
+            ->assertJson(['status' => true]);
 
         $this->actingAs($user)
             ->post(route('inventory.dn-report.upload-scan'), [
@@ -101,11 +102,6 @@ class DnReportTest extends TestCase
         $report->refresh();
         $this->assertNotNull($report->scan_file);
         Storage::disk('local')->assertExists('dn_scans/' . $report->scan_file);
-
-        $this->actingAs($user)
-            ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'signed'])
-            ->assertOk()
-            ->assertJson(['status' => true]);
 
         $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'returned'])

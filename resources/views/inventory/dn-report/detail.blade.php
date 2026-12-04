@@ -130,7 +130,7 @@
                             </button>
                             <div class="form-text">You can edit the date/time in the confirmation dialog if you forgot or updated late.</div>
                             @if ($next === 'signed' && !$report->scan_file)
-                                <span class="text-danger ms-2 small">Upload scan file first before signing stage.</span>
+                                <span class="text-muted ms-2 small">Scan belum diupload — boleh lanjut, upload kapan saja.</span>
                             @endif
                         </div>
                     @endif
