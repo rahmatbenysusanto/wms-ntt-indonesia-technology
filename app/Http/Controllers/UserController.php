@@ -6,9 +6,10 @@ use App\Models\Menu;
 use App\Models\User;
 use App\Models\UserHasMenu;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -23,24 +24,44 @@ class UserController extends Controller
 
     public function store(Request $request): \Illuminate\Http\RedirectResponse
     {
-        try {
-            DB::beginTransaction();
+        $validator = Validator::make($request->all(), [
+            'username' => ['required', 'string', 'max:255', Rule::unique('users')->whereNull('deleted_at')],
+            'email'    => ['required', 'email', 'max:255', Rule::unique('users')->whereNull('deleted_at')],
+            'name'     => 'required|string|max:255',
+            'password' => 'required|string|min:6',
+            'role'     => 'required|in:inbound,outbound,mobile',
+        ]);
 
-            User::create([
+        if ($validator->fails()) {
+            return back()->with('error', $validator->errors()->first());
+        }
+
+        try {
+            // Soft-deleted rows still hold username/email, so revive instead of insert.
+            // ponytail: assumes username and email both point to same deleted row; upgrade to per-field revive if needed.
+            $trashed = User::whereNotNull('deleted_at')
+                ->where(function ($q) use ($request) {
+                    $q->where('username', $request->post('username'))
+                      ->orWhere('email', $request->post('email'));
+                })
+                ->first();
+
+            $data = [
                 'username'  => $request->post('username'),
                 'name'      => $request->post('name'),
                 'email'     => $request->post('email'),
                 'password'  => Hash::make($request->post('password')),
                 'role'      => $request->post('role'),
-            ]);
+                'deleted_at' => null,
+            ];
 
-            DB::commit();
+            $trashed ? $trashed->update($data) : User::create($data);
+
             return back()->with('success', 'User created successfully');
         } catch (\Exception $err) {
-            DB::rollBack();
             Log::error($err->getMessage());
             Log::error($err->getTraceAsString());
-            return back()->with('error', 'Create user failed');
+            return back()->with('error', 'Create user failed: ' . $err->getMessage());
         }
     }
 

@@ -30,7 +30,7 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        $user = User::where('username', $credentials['username'])->first();
+        $user = User::where('username', $credentials['username'])->whereNull('deleted_at')->first();
 
         if ($user && Hash::check($credentials['password'], $user->password)) {
             Auth::login($user);
@@ -60,7 +60,7 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        $user = User::where('username', $credentials['username'])->first();
+        $user = User::where('username', $credentials['username'])->whereNull('deleted_at')->first();
 
         if ($user && Hash::check($credentials['password'], $user->password)) {
             Auth::login($user);
