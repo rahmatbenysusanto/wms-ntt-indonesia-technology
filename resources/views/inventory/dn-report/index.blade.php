@@ -98,8 +98,10 @@
                                     <th>Client</th>
                                     <th>City</th>
                                     <th class="text-center">Status</th>
+                                    <th>Mover PIC</th>
                                     <th>Signed At</th>
                                     <th>Returned At</th>
+                                    <th>Received By</th>
                                     <th>Scan</th>
                                     <th>Action</th>
                                 </tr>
@@ -126,8 +128,17 @@
                                             <span
                                                 class="badge {{ $badge }}">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</span>
                                         </td>
+                                        <td>{{ $item->handed_to_movers_pic ?? '-' }}</td>
                                         <td>{{ $item->signed_at?->format('d M Y H:i') ?? '-' }}</td>
                                         <td>{{ $item->returned_at?->format('d M Y H:i') ?? '-' }}</td>
+                                        <td>
+                                            @if ($item->status === 'returned')
+                                                <span class="badge bg-success-subtle text-success">Completed — back to Jakarta</span>
+                                                <div class="small text-muted">{{ $item->received_by_name ?? '-' }}</div>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
                                         <td>
                                             @if ($item->scan_file)
                                                 <a class="btn btn-outline-secondary btn-sm"
@@ -160,7 +171,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="11" class="text-center py-4">
+                                        <td colspan="14" class="text-center py-4">
                                             <div class="text-muted">
                                                 <i class="mdi mdi-file-document-outline fs-3 d-block mb-2"></i>
                                                 No DN report data

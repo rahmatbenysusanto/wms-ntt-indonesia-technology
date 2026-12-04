@@ -107,7 +107,15 @@
                                             {{ $label }}
                                         </td>
                                         <td>{{ $stages[$key]['at']?->format('d M Y H:i') ?? '-' }}</td>
-                                        <td>{{ $stages[$key]['by']->name ?? '-' }}</td>
+                                        <td>
+                                            {{ $stages[$key]['by']->name ?? '-' }}
+                                            @if ($key === 'handed_to_movers' && $report->handed_to_movers_pic)
+                                                <div class="small text-muted">PIC: {{ $report->handed_to_movers_pic }}</div>
+                                            @endif
+                                            @if ($key === 'returned' && $report->received_by_name)
+                                                <div class="small text-muted">Received by: {{ $report->received_by_name }}</div>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -120,6 +128,7 @@
                                 <i class="mdi mdi-arrow-right-circle"></i>
                                 Advance to {{ \App\Models\DnReport::STATUS_LABELS[$next] }}
                             </button>
+                            <div class="form-text">You can edit the date/time in the confirmation dialog if you forgot or updated late.</div>
                             @if ($next === 'signed' && !$report->scan_file)
                                 <span class="text-danger ms-2 small">Upload scan file first before signing stage.</span>
                             @endif
@@ -173,13 +182,26 @@
 @section('js')
     <script>
         function advanceStatus(status) {
+            const now = new Date();
+            const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            const picLabel = status === 'handed_to_movers'
+                ? 'PIC yang menyerahkan ke mover'
+                : (status === 'returned' ? 'Nama PIC / client yang menerima DN' : 'PIC (opsional)');
+
             Swal.fire({
                 title: 'Advance status?',
-                text: 'This action cannot be undone.',
+                html: `
+                    <input type="datetime-local" id="swalAt" class="form-control mb-2" value="${localNow}">
+                    <input type="text" id="swalPic" class="form-control" placeholder="${picLabel}">
+                `,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Yes',
-                cancelButtonText: 'No'
+                cancelButtonText: 'No',
+                preConfirm: () => ({
+                    at: document.getElementById('swalAt').value,
+                    pic: document.getElementById('swalPic').value
+                })
             }).then((result) => {
                 if (!result.value) return;
                 $.ajax({
@@ -188,7 +210,9 @@
                     data: {
                         _token: $('meta[name="csrf-token"]').attr('content'),
                         id: '{{ $report->id }}',
-                        status
+                        status,
+                        at: result.value.at,
+                        pic: result.value.pic
                     },
                     success: (res) => {
                         if (res?.status) {

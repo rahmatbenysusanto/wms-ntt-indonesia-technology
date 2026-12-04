@@ -66,13 +66,14 @@ class DnReportController extends Controller
             'customer_id' => 'nullable|exists:customer,id',
             'city' => 'nullable|string|max:255',
             'note' => 'nullable|string',
+            'released_at' => 'nullable|date',
         ]);
 
         $report = DnReport::create([
             ...$request->only('no_sttb', 'no_bp', 'no_dn', 'customer_id', 'city', 'note'),
             'status' => 'released',
             'released_by' => Auth::id(),
-            'released_at' => now(),
+            'released_at' => $request->post('released_at') ?: now(),
             'created_by' => Auth::id(),
         ]);
 
@@ -93,11 +94,12 @@ class DnReportController extends Controller
             'customer_id' => 'nullable|exists:customer,id',
             'city' => 'nullable|string|max:255',
             'note' => 'nullable|string',
+            'released_at' => 'nullable|date',
         ]);
 
         $report = DnReport::findOrFail($request->post('id'));
         $report->update([
-            ...$request->only('no_sttb', 'no_bp', 'no_dn', 'customer_id', 'city', 'note'),
+            ...$request->only('no_sttb', 'no_bp', 'no_dn', 'customer_id', 'city', 'note', 'released_at'),
             'updated_by' => Auth::id(),
         ]);
 
@@ -113,6 +115,8 @@ class DnReportController extends Controller
         $request->validate([
             'id' => 'required|integer',
             'status' => 'required|string',
+            'at' => 'nullable|date',
+            'pic' => 'nullable|string|max:255',
         ]);
 
         $report = DnReport::findOrFail($request->post('id'));
@@ -126,11 +130,20 @@ class DnReportController extends Controller
             return response()->json(['status' => false, 'message' => 'Upload scan file before signed stage']);
         }
 
+        $extra = [];
+        if ($next === 'handed_to_movers' && $request->post('pic')) {
+            $extra['handed_to_movers_pic'] = $request->post('pic');
+        }
+        if ($next === 'returned' && $request->post('pic')) {
+            $extra['received_by_name'] = $request->post('pic');
+        }
+
         $report->update([
             'status' => $next,
             "{$next}_by" => Auth::id(),
-            "{$next}_at" => now(),
+            "{$next}_at" => $request->post('at') ?: now(),
             'updated_by' => Auth::id(),
+            ...$extra,
         ]);
 
         return response()->json([
@@ -197,7 +210,7 @@ class DnReportController extends Controller
 
         $headers = [
             'No', 'No STTB', 'No BP', 'No DN', 'Client', 'City', 'Status',
-            'Released At', 'Handed to Movers At', 'Signed At', 'Returned At', 'Note',
+            'Released At', 'Handed to Movers At', 'Mover PIC', 'Signed At', 'Returned At', 'Received By', 'Note',
         ];
         foreach ($headers as $i => $header) {
             $sheet->setCellValue([$i + 1, 1], $header);
@@ -215,9 +228,11 @@ class DnReportController extends Controller
             $sheet->setCellValue('G' . $row, DnReport::STATUS_LABELS[$report->status] ?? $report->status);
             $sheet->setCellValue('H' . $row, $report->released_at?->format('Y-m-d H:i'));
             $sheet->setCellValue('I' . $row, $report->handed_to_movers_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('J' . $row, $report->signed_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('K' . $row, $report->returned_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('L' . $row, $report->note);
+            $sheet->setCellValue('J' . $row, $report->handed_to_movers_pic);
+            $sheet->setCellValue('K' . $row, $report->signed_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('L' . $row, $report->returned_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('M' . $row, $report->received_by_name);
+            $sheet->setCellValue('N' . $row, $report->note);
             $row++;
             $no++;
         }

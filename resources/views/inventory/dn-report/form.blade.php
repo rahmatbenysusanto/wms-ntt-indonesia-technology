@@ -67,6 +67,12 @@
                                 <input type="text" class="form-control" name="city" id="city"
                                     value="{{ old('city', $report->city ?? '') }}" placeholder="Destination city">
                             </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Released At</label>
+                                <input type="datetime-local" class="form-control" name="released_at"
+                                    value="{{ old('released_at', $report?->released_at?->format('Y-m-d\TH:i')) }}">
+                                <small class="text-muted">Kosongkan untuk pakai waktu sekarang.</small>
+                            </div>
                             <div class="col-12">
                                 <label class="form-label">Note</label>
                                 <textarea class="form-control" name="note" rows="3">{{ old('note', $report->note ?? '') }}</textarea>

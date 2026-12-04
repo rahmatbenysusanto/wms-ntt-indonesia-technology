@@ -68,8 +68,10 @@
                 <th style="width:11%">Status</th>
                 <th style="width:9%">Released At</th>
                 <th style="width:9%">Handed to Movers</th>
+                <th style="width:8%">Mover PIC</th>
                 <th style="width:9%">Signed At</th>
                 <th style="width:9%">Returned At</th>
+                <th style="width:9%">Received By</th>
             </tr>
         </thead>
         <tbody>
@@ -84,12 +86,14 @@
                     <td class="c">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</td>
                     <td class="c">{{ $item->released_at?->format('d M Y H:i') ?? '-' }}</td>
                     <td class="c">{{ $item->handed_to_movers_at?->format('d M Y H:i') ?? '-' }}</td>
+                    <td class="c">{{ $item->handed_to_movers_pic ?? '-' }}</td>
                     <td class="c">{{ $item->signed_at?->format('d M Y H:i') ?? '-' }}</td>
                     <td class="c">{{ $item->returned_at?->format('d M Y H:i') ?? '-' }}</td>
+                    <td class="c">{{ $item->received_by_name ?? '-' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="c">No data</td>
+                    <td colspan="14" class="c">No data</td>
                 </tr>
             @endforelse
         </tbody>

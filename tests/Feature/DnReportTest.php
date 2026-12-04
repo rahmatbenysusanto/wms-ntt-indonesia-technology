@@ -118,6 +118,53 @@ class DnReportTest extends TestCase
             ->assertJson(['status' => false]);
     }
 
+    public function test_status_accepts_manual_date_and_pic(): void
+    {
+        Storage::fake('local');
+        $report = $this->report(['status' => 'handed_to_movers', 'scan_file' => 'scan.pdf']);
+        $user = $this->user();
+
+        $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), [
+                'id' => $report->id,
+                'status' => 'signed',
+                'at' => '2026-11-01 08:30',
+                'pic' => 'Pak Budi',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $report->refresh();
+        $this->assertSame('2026-11-01 08:30', $report->signed_at->format('Y-m-d H:i'));
+
+        $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), [
+                'id' => $report->id,
+                'status' => 'returned',
+                'at' => '2026-11-03 15:00',
+                'pic' => 'Client Jakarta',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $report->refresh();
+        $this->assertSame('2026-11-03 15:00', $report->returned_at->format('Y-m-d H:i'));
+        $this->assertSame('Client Jakarta', $report->received_by_name);
+    }
+
+    public function test_store_accepts_manual_released_at(): void
+    {
+        $this->actingAs($this->user())
+            ->postJson(route('inventory.dn-report.store'), [
+                'no_dn' => 'DN-DATE-01',
+                'released_at' => '2026-10-30 09:15',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $this->assertSame('2026-10-30 09:15', DnReport::first()->released_at->format('Y-m-d H:i'));
+    }
+
     public function test_destroy_deletes_scan_file(): void
     {
         Storage::fake('local');
