@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Customer;
+use App\Models\DnReport;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class DnReportController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $reports = $this->filteredQuery($request)
+            ->with('customer', 'createdBy')
+            ->latest()
+            ->paginate($request->get('per_page', 10))
+            ->appends($request->query());
+
+        $customer = Customer::all();
+        $title = 'DN Report';
+
+        return view('inventory.dn-report.index', compact('title', 'reports', 'customer'));
+    }
+
+    public function create(): View
+    {
+        $customer = Customer::all();
+        $report = null;
+        $title = 'DN Report';
+
+        return view('inventory.dn-report.form', compact('title', 'customer', 'report'));
+    }
+
+    public function edit(Request $request): View
+    {
+        $report = DnReport::findOrFail($request->get('id'));
+        $customer = Customer::all();
+        $title = 'DN Report';
+
+        return view('inventory.dn-report.form', compact('title', 'customer', 'report'));
+    }
+
+    public function detail(Request $request): View
+    {
+        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'signedBy', 'returnedBy'])
+            ->findOrFail($request->get('id'));
+        $title = 'DN Report';
+
+        return view('inventory.dn-report.detail', compact('title', 'report'));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $request->validate([
+            'no_sttb' => 'required_without_all:no_bp,no_dn|nullable|string|max:255',
+            'no_bp' => 'required_without_all:no_sttb,no_dn|nullable|string|max:255',
+            'no_dn' => 'required_without_all:no_sttb,no_bp|nullable|string|max:255',
+            'customer_id' => 'nullable|exists:customer,id',
+            'city' => 'nullable|string|max:255',
+            'note' => 'nullable|string',
+        ]);
+
+        $report = DnReport::create([
+            ...$request->only('no_sttb', 'no_bp', 'no_dn', 'customer_id', 'city', 'note'),
+            'status' => 'released',
+            'released_by' => Auth::id(),
+            'released_at' => now(),
+            'created_by' => Auth::id(),
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'DN Report saved',
+            'id' => $report->id,
+        ]);
+    }
+
+    public function update(Request $request): JsonResponse
+    {
+        $request->validate([
+            'id' => 'required|integer',
+            'no_sttb' => 'required_without_all:no_bp,no_dn|nullable|string|max:255',
+            'no_bp' => 'required_without_all:no_sttb,no_dn|nullable|string|max:255',
+            'no_dn' => 'required_without_all:no_sttb,no_bp|nullable|string|max:255',
+            'customer_id' => 'nullable|exists:customer,id',
+            'city' => 'nullable|string|max:255',
+            'note' => 'nullable|string',
+        ]);
+
+        $report = DnReport::findOrFail($request->post('id'));
+        $report->update([
+            ...$request->only('no_sttb', 'no_bp', 'no_dn', 'customer_id', 'city', 'note'),
+            'updated_by' => Auth::id(),
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'DN Report updated',
+            'id' => $report->id,
+        ]);
+    }
+
+    public function advanceStatus(Request $request): JsonResponse
+    {
+        $request->validate([
+            'id' => 'required|integer',
+            'status' => 'required|string',
+        ]);
+
+        $report = DnReport::findOrFail($request->post('id'));
+        $next = $report->nextStatus();
+
+        if ($next === null || $request->post('status') !== $next) {
+            return response()->json(['status' => false, 'message' => 'Invalid status transition']);
+        }
+
+        if ($next === 'signed' && !$report->scan_file) {
+            return response()->json(['status' => false, 'message' => 'Upload scan file before signed stage']);
+        }
+
+        $report->update([
+            'status' => $next,
+            "{$next}_by" => Auth::id(),
+            "{$next}_at" => now(),
+            'updated_by' => Auth::id(),
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Status updated to ' . DnReport::STATUS_LABELS[$next],
+        ]);
+    }
+
+    public function uploadScan(Request $request): JsonResponse
+    {
+        $request->validate([
+            'id' => 'required|integer',
+            'file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ]);
+
+        $report = DnReport::findOrFail($request->post('id'));
+        $file = $request->file('file');
+        $name = time() . '_' . $report->id . '.' . $file->getClientOriginalExtension();
+
+        $file->storeAs('dn_scans', $name, 'local');
+
+        if ($report->scan_file) {
+            Storage::disk('local')->delete('dn_scans/' . basename($report->scan_file));
+        }
+
+        $report->update([
+            'scan_file' => $name,
+            'updated_by' => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Scan uploaded']);
+    }
+
+    public function downloadScan(Request $request)
+    {
+        $report = DnReport::findOrFail($request->get('id'));
+        $name = basename($report->scan_file ?? '');
+        $path = 'dn_scans/' . $name;
+
+        abort_unless($name !== '' && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->download($path, 'DN-' . ($report->no_dn ?: $report->id) . '.' . pathinfo($name, PATHINFO_EXTENSION));
+    }
+
+    public function destroy(Request $request): JsonResponse
+    {
+        $report = DnReport::findOrFail($request->get('id'));
+
+        if ($report->scan_file) {
+            Storage::disk('local')->delete('dn_scans/' . basename($report->scan_file));
+        }
+
+        $report->delete();
+
+        return response()->json(['status' => true, 'message' => 'DN Report deleted']);
+    }
+
+    public function downloadExcel(Request $request): StreamedResponse
+    {
+        $reports = $this->filteredQuery($request)->with('customer')->latest()->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $headers = [
+            'No', 'No STTB', 'No BP', 'No DN', 'Client', 'City', 'Status',
+            'Released At', 'Handed to Movers At', 'Signed At', 'Returned At', 'Note',
+        ];
+        foreach ($headers as $i => $header) {
+            $sheet->setCellValue([$i + 1, 1], $header);
+        }
+
+        $row = 2;
+        $no = 1;
+        foreach ($reports as $report) {
+            $sheet->setCellValue('A' . $row, $no);
+            $sheet->setCellValue('B' . $row, $report->no_sttb);
+            $sheet->setCellValue('C' . $row, $report->no_bp);
+            $sheet->setCellValue('D' . $row, $report->no_dn);
+            $sheet->setCellValue('E' . $row, $report->customer->name ?? '-');
+            $sheet->setCellValue('F' . $row, $report->city);
+            $sheet->setCellValue('G' . $row, DnReport::STATUS_LABELS[$report->status] ?? $report->status);
+            $sheet->setCellValue('H' . $row, $report->released_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('I' . $row, $report->handed_to_movers_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('J' . $row, $report->signed_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('K' . $row, $report->returned_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('L' . $row, $report->note);
+            $row++;
+            $no++;
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $fileName = 'DN Report ' . date('Y-m-d_H-i-s') . '.xlsx';
+
+        $response = new StreamedResponse(function () use ($writer) {
+            if (ob_get_length()) {
+                @ob_end_clean();
+            }
+            $writer->save('php://output');
+        });
+        $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $response->headers->set('Content-Disposition', 'attachment; filename="' . $fileName . '"');
+        $response->headers->set('Cache-Control', 'max-age=0');
+
+        return $response;
+    }
+
+    public function downloadPdf(Request $request)
+    {
+        $reports = $this->filteredQuery($request)->with('customer')->latest()->get();
+
+        $pdf = Pdf::loadView('pdf.dn-report', compact('reports'))->setPaper('a4', 'landscape');
+
+        return $pdf->stream('DN Report.pdf');
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        return DnReport::query()
+            ->when($request->get('client'), fn($q, $v) => $q->where('customer_id', $v))
+            ->when($request->get('status'), fn($q, $v) => $q->where('status', $v))
+            ->when($request->get('no_sttb'), fn($q, $v) => $q->where('no_sttb', 'like', "%{$v}%"))
+            ->when($request->get('no_bp'), fn($q, $v) => $q->where('no_bp', 'like', "%{$v}%"))
+            ->when($request->get('no_dn'), fn($q, $v) => $q->where('no_dn', 'like', "%{$v}%"));
+    }
+}

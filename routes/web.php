@@ -4,6 +4,7 @@ use App\Http\Controllers\AiChatController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DnReportController;
 use App\Http\Controllers\GeneralRoomController;
 use App\Http\Controllers\InboundController;
 use App\Http\Controllers\InventoryController;
@@ -216,6 +217,21 @@ Route::middleware(AuthLoginMiddleware::class)->group(function () {
         Route::get('/swap-sn', 'swapSn')->name('inventory.swap-sn');
         Route::get('/swap-sn/find-sn', 'swapSnFindSn')->name('inventory.swap-sn.find-sn');
         Route::post('/swap-sn/store', 'swapSnStore')->name('inventory.swap-sn.store');
+    });
+
+    Route::prefix('/inventory/dn-report')->controller(DnReportController::class)->group(function () {
+        Route::get('/', 'index')->name('inventory.dn-report');
+        Route::get('/create', 'create')->name('inventory.dn-report.create');
+        Route::get('/edit', 'edit')->name('inventory.dn-report.edit');
+        Route::get('/detail', 'detail')->name('inventory.dn-report.detail');
+        Route::post('/store', 'store')->name('inventory.dn-report.store');
+        Route::post('/update', 'update')->name('inventory.dn-report.update');
+        Route::post('/status', 'advanceStatus')->name('inventory.dn-report.status');
+        Route::post('/upload-scan', 'uploadScan')->name('inventory.dn-report.upload-scan');
+        Route::get('/download-scan', 'downloadScan')->name('inventory.dn-report.download-scan');
+        Route::delete('/destroy', 'destroy')->name('inventory.dn-report.destroy');
+        Route::get('/download-excel', 'downloadExcel')->name('inventory.dn-report.download-excel');
+        Route::get('/download-pdf', 'downloadPdf')->name('inventory.dn-report.download-pdf');
     });
 
     Route::prefix('/general-room')->controller(GeneralRoomController::class)->group(function () {

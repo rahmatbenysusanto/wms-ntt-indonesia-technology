@@ -284,15 +284,15 @@
                             </li>
                         @endif
 
-                        @if (Session::get('userHasMenu', collect())->intersect(['Produk List', 'Produk Aging', 'Box List', 'Storage Inventory', 'Transfer Location', 'Cycle Count', 'Report PO', 'Update SN', 'Inventory History', 'Swap SN'])->isNotEmpty())
+                        @if (Session::get('userHasMenu', collect())->intersect(['Produk List', 'Produk Aging', 'Box List', 'Storage Inventory', 'Transfer Location', 'Cycle Count', 'Report PO', 'DN Report', 'Update SN', 'Inventory History', 'Swap SN'])->isNotEmpty())
                             <li class="nav-item">
-                                <a class="nav-link menu-link {{ in_array($title, ['Inventory', 'Cycle Count', 'Transfer Location', 'Inventory Box', 'Inventory Aging', 'Report PO', 'Update Serial Number', 'Storage Inventory', 'Storage Inventory Detail', 'Inventory History', 'Swap Serial Number']) ? 'active' : '' }}"
+                                <a class="nav-link menu-link {{ in_array($title, ['Inventory', 'Cycle Count', 'Transfer Location', 'Inventory Box', 'Inventory Aging', 'Report PO', 'DN Report', 'Update Serial Number', 'Storage Inventory', 'Storage Inventory Detail', 'Inventory History', 'Swap Serial Number']) ? 'active' : '' }}"
                                     href="#sidebarInventory" data-bs-toggle="collapse" role="button"
                                     aria-expanded="false" aria-controls="sidebarInventory">
                                     <i class="mdi mdi-package-variant"></i> <span
                                         data-key="t-dashboards">Inventory</span>
                                 </a>
-                                <div class="collapse menu-dropdown {{ in_array($title, ['Inventory', 'Cycle Count', 'Transfer Location', 'Inventory Box', 'Inventory Aging', 'Update Serial Number', 'Storage Inventory', 'Storage Inventory Detail', 'Inventory History', 'Swap Serial Number']) ? 'show' : '' }}"
+                                <div class="collapse menu-dropdown {{ in_array($title, ['Inventory', 'Cycle Count', 'Transfer Location', 'Inventory Box', 'Inventory Aging', 'Report PO', 'DN Report', 'Update Serial Number', 'Storage Inventory', 'Storage Inventory Detail', 'Inventory History', 'Swap Serial Number']) ? 'show' : '' }}"
                                     id="sidebarInventory">
                                     <ul class="nav nav-sm flex-column">
                                         @if (Session::get('userHasMenu')->contains('Produk List'))
@@ -335,6 +335,13 @@
                                                 <a href="{{ route('inventory.report-po') }}"
                                                     class="nav-link {{ $title == 'Report PO' ? 'active' : '' }}"
                                                     data-key="t-analytics"> Report PO </a>
+                                            </li>
+                                        @endif
+                                        @if (Session::get('userHasMenu')->contains('DN Report'))
+                                            <li class="nav-item">
+                                                <a href="{{ route('inventory.dn-report') }}"
+                                                    class="nav-link {{ $title == 'DN Report' ? 'active' : '' }}"
+                                                    data-key="t-analytics"> DN Report </a>
                                             </li>
                                         @endif
                                         @if (Session::get('userHasMenu')->contains('Cycle Count'))

@@ -1,0 +1,234 @@
+@extends('layout.index')
+@section('title', 'DN Report')
+
+@section('content')
+    <div class="row">
+        <div class="col-12">
+            <div class="page-title-box d-sm-flex align-items-center justify-content-between">
+                <h4 class="mb-sm-0">DN Report</h4>
+                <div class="page-title-right">
+                    <ol class="breadcrumb m-0">
+                        <li class="breadcrumb-item"><a href="javascript: void(0);">Inventory</a></li>
+                        <li class="breadcrumb-item active">DN Report</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="card-title mb-0">DN Report</h4>
+                        <div class="d-flex gap-2">
+                            <a href="{{ route('inventory.dn-report.download-excel', request()->query()) }}"
+                                class="btn btn-success btn-sm">
+                                <i class="mdi mdi-file-excel"></i> Download Excel
+                            </a>
+                            <a href="{{ route('inventory.dn-report.download-pdf', request()->query()) }}"
+                                class="btn btn-danger btn-sm">
+                                <i class="mdi mdi-file-pdf-box"></i> Download PDF
+                            </a>
+                            <a href="{{ route('inventory.dn-report.create') }}" class="btn btn-primary btn-sm">
+                                <i class="mdi mdi-plus"></i> Create DN Report
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <form action="{{ url()->current() }}" method="GET">
+                        <div class="row g-2">
+                            <div class="col-md-2">
+                                <label class="form-label">No STTB</label>
+                                <input type="text" class="form-control" name="no_sttb"
+                                    value="{{ request()->get('no_sttb') }}" placeholder="No STTB">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">No BP</label>
+                                <input type="text" class="form-control" name="no_bp"
+                                    value="{{ request()->get('no_bp') }}" placeholder="No BP">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">No DN</label>
+                                <input type="text" class="form-control" name="no_dn"
+                                    value="{{ request()->get('no_dn') }}" placeholder="No DN">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Client</label>
+                                <select class="form-control select2Client" name="client">
+                                    <option value="">-- Select Client --</option>
+                                    @foreach ($customer as $item)
+                                        <option value="{{ $item->id }}"
+                                            {{ $item->id == request()->get('client') ? 'selected' : '' }}>
+                                            {{ $item->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Status</label>
+                                <select class="form-control" name="status">
+                                    <option value="">-- All Status --</option>
+                                    @foreach (\App\Models\DnReport::STATUS_LABELS as $value => $label)
+                                        <option value="{{ $value }}"
+                                            {{ request()->get('status') == $value ? 'selected' : '' }}>{{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">Filter</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>No STTB</th>
+                                    <th>No BP</th>
+                                    <th>No DN</th>
+                                    <th>Client</th>
+                                    <th>City</th>
+                                    <th class="text-center">Status</th>
+                                    <th>Signed At</th>
+                                    <th>Returned At</th>
+                                    <th>Scan</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($reports as $index => $item)
+                                    <tr>
+                                        <td>{{ $reports->firstItem() + $index }}</td>
+                                        <td>{{ $item->no_sttb ?? '-' }}</td>
+                                        <td>{{ $item->no_bp ?? '-' }}</td>
+                                        <td>{{ $item->no_dn ?? '-' }}</td>
+                                        <td>{{ $item->customer->name ?? '-' }}</td>
+                                        <td>{{ $item->city ?? '-' }}</td>
+                                        <td class="text-center">
+                                            @php
+                                                $badge = match ($item->status) {
+                                                    'released' => 'bg-secondary',
+                                                    'handed_to_movers' => 'bg-warning',
+                                                    'signed' => 'bg-info',
+                                                    'returned' => 'bg-success',
+                                                    default => 'bg-secondary',
+                                                };
+                                            @endphp
+                                            <span
+                                                class="badge {{ $badge }}">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</span>
+                                        </td>
+                                        <td>{{ $item->signed_at?->format('d M Y H:i') ?? '-' }}</td>
+                                        <td>{{ $item->returned_at?->format('d M Y H:i') ?? '-' }}</td>
+                                        <td>
+                                            @if ($item->scan_file)
+                                                <a class="btn btn-outline-secondary btn-sm"
+                                                    href="{{ route('inventory.dn-report.download-scan', ['id' => $item->id]) }}"
+                                                    title="Download Scan">
+                                                    <i class="mdi mdi-download"></i>
+                                                </a>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div class="d-flex gap-1">
+                                                <a class="btn btn-secondary btn-sm"
+                                                    href="{{ route('inventory.dn-report.detail', ['id' => $item->id]) }}"
+                                                    title="Detail">
+                                                    <i class="mdi mdi-eye"></i> Detail
+                                                </a>
+                                                <a class="btn btn-warning btn-sm"
+                                                    href="{{ route('inventory.dn-report.edit', ['id' => $item->id]) }}"
+                                                    title="Edit">
+                                                    <i class="mdi mdi-pencil"></i>
+                                                </a>
+                                                <a class="btn btn-danger btn-sm"
+                                                    onclick="deleteReport({{ $item->id }})" title="Delete">
+                                                    <i class="mdi mdi-delete"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="11" class="text-center py-4">
+                                            <div class="text-muted">
+                                                <i class="mdi mdi-file-document-outline fs-3 d-block mb-2"></i>
+                                                No DN report data
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-3">
+                        {{ $reports->appends(request()->query())->links() }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@section('js')
+    <script>
+        $(document).ajaxError(function(event, xhr) {
+            if (xhr.status === 419) {
+                Swal.fire({
+                    title: 'Sesi Habis',
+                    text: 'Token keamanan kadaluarsa. Halaman akan di-refresh.',
+                    icon: 'warning',
+                    confirmButtonText: 'OK'
+                }).then(() => location.reload());
+            }
+        });
+
+        $(document).ready(function() {
+            $('.select2Client').select2({
+                placeholder: '-- Select Client --',
+                allowClear: true,
+                width: '100%'
+            });
+        });
+
+        function deleteReport(id) {
+            Swal.fire({
+                title: 'Delete this DN Report?',
+                text: 'The uploaded scan will also be deleted.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Delete it!',
+                cancelButtonText: 'No'
+            }).then((result) => {
+                if (!result.value) return;
+                $.ajax({
+                    url: '{{ route('inventory.dn-report.destroy') }}',
+                    method: 'DELETE',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        id
+                    },
+                    success: (res) => {
+                        if (res?.status) {
+                            Swal.fire({ title: 'Success', text: res.message, icon: 'success' })
+                                .then(() => location.reload());
+                        } else {
+                            Swal.fire({ title: 'Error', text: res.message, icon: 'error' });
+                        }
+                    },
+                    error: () => Swal.fire({ title: 'Error', text: 'Request failed', icon: 'error' })
+                });
+            });
+        }
+    </script>
+@endsection
