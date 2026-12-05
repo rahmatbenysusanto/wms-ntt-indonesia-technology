@@ -33,18 +33,35 @@ class UserController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return back()->with('error', $validator->errors()->first());
-        }
+            $msg = $validator->errors()->first();
 
-        try {
-            // Soft-deleted rows still hold username/email, so revive instead of insert.
-            // ponytail: assumes username and email both point to same deleted row; upgrade to per-field revive if needed.
-            $trashed = User::whereNotNull('deleted_at')
+            // Name the active user that owns the conflicting username/email so it's actionable.
+            $active = User::whereNull('deleted_at')
                 ->where(function ($q) use ($request) {
                     $q->where('username', $request->post('username'))
                       ->orWhere('email', $request->post('email'));
                 })
                 ->first();
+
+            if ($active) {
+                $msg .= " (dipakai user aktif: {$active->username} / {$active->email}, role {$active->role})";
+            }
+
+            return back()->with('error', $msg);
+        }
+
+        try {
+            // Reuse the soft-deleted account holding this username: its id keeps menu access and audit links intact.
+            $revive = User::whereNotNull('deleted_at')
+                ->where('username', $request->post('username'))
+                ->first();
+
+            // Another deleted account may still hold the requested email; park it so the unique index frees up.
+            User::whereNotNull('deleted_at')
+                ->where('email', $request->post('email'))
+                ->when($revive, fn ($q) => $q->where('id', '!=', $revive->getKey()))
+                ->get()
+                ->each(fn (User $u) => $u->update(['email' => $u->email . '#deleted-' . $u->id]));
 
             $data = [
                 'username'  => $request->post('username'),
@@ -55,7 +72,7 @@ class UserController extends Controller
                 'deleted_at' => null,
             ];
 
-            $trashed ? $trashed->update($data) : User::create($data);
+            $revive ? $revive->update($data) : User::create($data);
 
             return back()->with('success', 'User created successfully');
         } catch (\Exception $err) {
