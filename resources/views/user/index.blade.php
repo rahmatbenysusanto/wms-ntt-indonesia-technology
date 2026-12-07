@@ -65,6 +65,39 @@
                             @endforeach
                             </tbody>
                         </table>
+                        <div class="d-flex justify-content-end mt-2">
+                            @if ($users->hasPages())
+                                <ul class="pagination">
+                                    @if ($users->onFirstPage())
+                                        <li class="disabled"><span>&laquo; Previous</span></li>
+                                    @else
+                                        <li><a href="{{ $users->previousPageUrl() }}" rel="prev">&laquo; Previous</a></li>
+                                    @endif
+
+                                    @foreach ($users->links()->elements as $element)
+                                        @if (is_string($element))
+                                            <li class="disabled"><span>{{ $element }}</span></li>
+                                        @endif
+
+                                        @if (is_array($element))
+                                            @foreach ($element as $page => $url)
+                                                @if ($page == $users->currentPage())
+                                                    <li class="active"><span>{{ $page }}</span></li>
+                                                @else
+                                                    <li><a href="{{ $url }}">{{ $page }}</a></li>
+                                                @endif
+                                            @endforeach
+                                        @endif
+                                    @endforeach
+
+                                    @if ($users->hasMorePages())
+                                        <li><a href="{{ $users->nextPageUrl() }}" rel="next">Next &raquo;</a></li>
+                                    @else
+                                        <li class="disabled"><span>Next &raquo;</span></li>
+                                    @endif
+                                </ul>
+                            @endif
+                        </div>
                     </div>
                 </div>
             </div>
