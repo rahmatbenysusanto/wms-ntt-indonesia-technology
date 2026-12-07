@@ -406,7 +406,7 @@
                             </li>
                         @endif
 
-                        @if (Session::get('userHasMenu')->contains('Order List'))
+                        @if (Session::get('userHasMenu')->contains('Packing List'))
                             <li class="nav-item">
                                 <a href="{{ route('outbound.packaging-list') }}"
                                     class="nav-link {{ $title == 'Packing List' ? 'active' : '' }}">

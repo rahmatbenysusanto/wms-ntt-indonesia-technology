@@ -112,7 +112,12 @@
                                         <td>{{ $reports->firstItem() + $index }}</td>
                                         <td>{{ $item->no_sttb ?? '-' }}</td>
                                         <td>{{ $item->no_bp ?? '-' }}</td>
-                                        <td>{{ $item->no_dn ?? '-' }}</td>
+                                        <td>
+                                            {{ $item->no_dn ?? '-' }}
+                                            @foreach ($item->files->pluck('no_dn')->filter()->unique()->diff([$item->no_dn]) as $extraDn)
+                                                <div>{{ $extraDn }}</div>
+                                            @endforeach
+                                        </td>
                                         <td>{{ $item->customer->name ?? '-' }}</td>
                                         <td>{{ $item->city ?? '-' }}</td>
                                         <td class="text-center">
@@ -140,11 +145,11 @@
                                             @endif
                                         </td>
                                         <td>
-                                            @if ($item->scan_file)
+                                            @if ($item->files->isNotEmpty())
                                                 <a class="btn btn-outline-secondary btn-sm"
-                                                    href="{{ route('inventory.dn-report.download-scan', ['id' => $item->id]) }}"
-                                                    title="Download Scan">
-                                                    <i class="mdi mdi-download"></i>
+                                                    href="{{ route('inventory.dn-report.detail', ['id' => $item->id]) }}"
+                                                    title="Lihat / download scan">
+                                                    <i class="mdi mdi-download"></i> {{ $item->files->count() }}
                                                 </a>
                                             @else
                                                 -

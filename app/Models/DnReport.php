@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DnReport extends Model
 {
@@ -49,6 +50,14 @@ class DnReport extends Model
             'signed_at' => 'datetime',
             'returned_at' => 'datetime',
         ];
+    }
+
+    /**
+     * One DN report can carry several DN numbers, each with its own signed PDF.
+     */
+    public function files(): HasMany
+    {
+        return $this->hasMany(DnReportFile::class, 'dn_report_id', 'id');
     }
 
     public function customer(): BelongsTo

@@ -80,7 +80,7 @@
                     <td class="c">{{ $index + 1 }}</td>
                     <td>{{ $item->no_sttb ?? '-' }}</td>
                     <td>{{ $item->no_bp ?? '-' }}</td>
-                    <td>{{ $item->no_dn ?? '-' }}</td>
+                    <td>{{ collect([$item->no_dn])->merge($item->files->pluck('no_dn'))->filter()->unique()->implode(', ') ?: '-' }}</td>
                     <td>{{ $item->customer->name ?? '-' }}</td>
                     <td>{{ $item->city ?? '-' }}</td>
                     <td class="c">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</td>

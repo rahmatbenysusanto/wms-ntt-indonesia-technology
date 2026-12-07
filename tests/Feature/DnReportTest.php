@@ -99,9 +99,9 @@ class DnReportTest extends TestCase
             ->assertOk()
             ->assertJson(['status' => true]);
 
-        $report->refresh();
-        $this->assertNotNull($report->scan_file);
-        Storage::disk('local')->assertExists('dn_scans/' . $report->scan_file);
+        $dnFile = $report->files()->firstOrFail();
+        $this->assertSame($report->no_dn, $dnFile->no_dn);
+        Storage::disk('local')->assertExists('dn_scans/' . $dnFile->scan_file);
 
         $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'returned'])
@@ -161,12 +161,15 @@ class DnReportTest extends TestCase
         $this->assertSame('2026-10-30 09:15', DnReport::first()->released_at->format('Y-m-d H:i'));
     }
 
-    public function test_destroy_deletes_scan_file(): void
+    public function test_destroy_deletes_scan_files(): void
     {
         Storage::fake('local');
-        Storage::disk('local')->put('dn_scans/scan.pdf', 'fake');
+        Storage::disk('local')->put('dn_scans/scan-a.pdf', 'fake');
+        Storage::disk('local')->put('dn_scans/scan-b.pdf', 'fake');
 
-        $report = $this->report(['scan_file' => 'scan.pdf']);
+        $report = $this->report();
+        $report->files()->create(['no_dn' => 'DN-A', 'scan_file' => 'scan-a.pdf']);
+        $report->files()->create(['no_dn' => 'DN-B', 'scan_file' => 'scan-b.pdf']);
 
         $this->actingAs($this->user())
             ->delete(route('inventory.dn-report.destroy', ['id' => $report->id]))
@@ -174,6 +177,48 @@ class DnReportTest extends TestCase
             ->assertJson(['status' => true]);
 
         $this->assertNull(DnReport::find($report->id));
-        Storage::disk('local')->assertMissing('dn_scans/scan.pdf');
+        Storage::disk('local')->assertMissing('dn_scans/scan-a.pdf');
+        Storage::disk('local')->assertMissing('dn_scans/scan-b.pdf');
+    }
+
+    public function test_uploads_two_dn_files_for_one_site(): void
+    {
+        Storage::fake('local');
+        $report = $this->report(['no_dn' => 'DN-SITE-01']);
+        $user = $this->user();
+
+        foreach (['DN-SITE-01', 'DN-SITE-02'] as $noDn) {
+            $this->actingAs($user)
+                ->post(route('inventory.dn-report.upload-scan'), [
+                    'id' => $report->id,
+                    'no_dn' => $noDn,
+                    'file' => UploadedFile::fake()->create($noDn . '.pdf', 100, 'application/pdf'),
+                ])
+                ->assertOk()
+                ->assertJson(['status' => true]);
+        }
+
+        $this->assertSame(['DN-SITE-01', 'DN-SITE-02'], $report->files()->pluck('no_dn')->all());
+        $this->assertCount(2, Storage::disk('local')->files('dn_scans'));
+    }
+
+    public function test_deletes_one_scan_keeps_others(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('dn_scans/scan-a.pdf', 'fake');
+        Storage::disk('local')->put('dn_scans/scan-b.pdf', 'fake');
+
+        $report = $this->report();
+        $first = $report->files()->create(['no_dn' => 'DN-A', 'scan_file' => 'scan-a.pdf']);
+        $report->files()->create(['no_dn' => 'DN-B', 'scan_file' => 'scan-b.pdf']);
+
+        $this->actingAs($this->user())
+            ->deleteJson(route('inventory.dn-report.destroy-scan'), ['id' => $first->id])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        Storage::disk('local')->assertMissing('dn_scans/scan-a.pdf');
+        Storage::disk('local')->assertExists('dn_scans/scan-b.pdf');
+        $this->assertCount(1, $report->files()->get());
     }
 }

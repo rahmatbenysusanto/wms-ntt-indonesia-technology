@@ -52,6 +52,9 @@
                         <div class="col-md-3 mb-2">
                             <label class="text-muted d-block">No DN</label>
                             <strong>{{ $report->no_dn ?? '-' }}</strong>
+                            @foreach ($report->files->pluck('no_dn')->filter()->unique()->diff([$report->no_dn]) as $extraDn)
+                                <div><strong>{{ $extraDn }}</strong></div>
+                            @endforeach
                         </div>
                         <div class="col-md-3 mb-2">
                             <label class="text-muted d-block">Client</label>
@@ -129,7 +132,7 @@
                                 Advance to {{ \App\Models\DnReport::STATUS_LABELS[$next] }}
                             </button>
                             <div class="form-text">You can edit the date/time in the confirmation dialog if you forgot or updated late.</div>
-                            @if ($next === 'signed' && !$report->scan_file)
+                            @if ($next === 'signed' && $report->files->isEmpty())
                                 <span class="text-muted ms-2 small">Scan belum diupload — boleh lanjut, upload kapan saja.</span>
                             @endif
                         </div>
@@ -142,22 +145,40 @@
         <div class="col-md-5">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title mb-0">Signed DN Scan</h4>
+                    <h4 class="card-title mb-0">Signed DN Scans</h4>
                 </div>
                 <div class="card-body">
-                    @if ($report->scan_file)
-                        <div class="mb-3">
-                            <a href="{{ route('inventory.dn-report.download-scan', ['id' => $report->id]) }}"
-                                class="btn btn-outline-primary btn-sm">
-                                <i class="mdi mdi-download"></i> Download Scan
-                            </a>
+                    @forelse ($report->files as $dnFile)
+                        <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
+                            <div>
+                                <div class="fw-bold">{{ $dnFile->no_dn ?? '-' }}</div>
+                                <div class="small text-muted">{{ $dnFile->created_at?->format('d M Y H:i') }}
+                                    {{ $dnFile->createdBy->name ?? '' }}</div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <a href="{{ route('inventory.dn-report.download-scan', ['id' => $dnFile->id]) }}"
+                                    class="btn btn-outline-primary btn-sm" title="Download">
+                                    <i class="mdi mdi-download"></i>
+                                </a>
+                                <a onclick="deleteScan({{ $dnFile->id }})"
+                                    class="btn btn-outline-danger btn-sm" title="Delete">
+                                    <i class="mdi mdi-delete"></i>
+                                </a>
+                            </div>
                         </div>
-                    @endif
+                    @empty
+                        <div class="text-muted small mb-3">Belum ada scan diupload.</div>
+                    @endforelse
 
                     <form id="scanForm" action="{{ route('inventory.dn-report.upload-scan') }}" method="POST"
                         enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="id" value="{{ $report->id }}">
+                        <div class="mb-3">
+                            <label class="form-label">No DN</label>
+                            <input type="text" class="form-control" name="no_dn"
+                                value="{{ $report->no_dn }}" placeholder="No DN untuk file ini">
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Upload Scan (PDF/JPG/PNG, max 5MB)</label>
                             <input type="file" class="form-control" name="file" accept=".pdf,.jpg,.jpeg,.png"
@@ -213,6 +234,35 @@
                         status,
                         at: result.value.at,
                         pic: result.value.pic
+                    },
+                    success: (res) => {
+                        if (res?.status) {
+                            Swal.fire({ title: 'Success', text: res.message, icon: 'success' })
+                                .then(() => location.reload());
+                        } else {
+                            Swal.fire({ title: 'Error', text: res.message, icon: 'error' });
+                        }
+                    },
+                    error: () => Swal.fire({ title: 'Error', text: 'Request failed', icon: 'error' })
+                });
+            });
+        }
+
+        function deleteScan(id) {
+            Swal.fire({
+                title: 'Hapus scan ini?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes',
+                cancelButtonText: 'No'
+            }).then((result) => {
+                if (!result.value) return;
+                $.ajax({
+                    url: '{{ route('inventory.dn-report.destroy-scan') }}',
+                    method: 'DELETE',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        id
                     },
                     success: (res) => {
                         if (res?.status) {

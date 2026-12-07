@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\DnReport;
+use App\Models\DnReportFile;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class DnReportController extends Controller
     public function index(Request $request): View
     {
         $reports = $this->filteredQuery($request)
-            ->with('customer', 'createdBy')
+            ->with('customer', 'createdBy', 'files')
             ->latest()
             ->paginate($request->get('per_page', 10))
             ->appends($request->query());
@@ -50,7 +51,7 @@ class DnReportController extends Controller
 
     public function detail(Request $request): View
     {
-        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'signedBy', 'returnedBy'])
+        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'signedBy', 'returnedBy', 'files.createdBy'])
             ->findOrFail($request->get('id'));
         $title = 'DN Report';
 
@@ -152,41 +153,54 @@ class DnReportController extends Controller
     {
         $request->validate([
             'id' => 'required|integer',
+            'no_dn' => 'nullable|string|max:255',
             'file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
         $report = DnReport::findOrFail($request->post('id'));
         $file = $request->file('file');
-        $name = time() . '_' . $report->id . '.' . $file->getClientOriginalExtension();
+        $name = time() . '_' . $report->id . '_' . $file->hashName();
 
         $file->storeAs('dn_scans', $name, 'local');
 
-        if ($report->scan_file) {
-            Storage::disk('local')->delete('dn_scans/' . basename($report->scan_file));
-        }
-
-        $report->update([
+        $report->files()->create([
+            'no_dn' => $request->post('no_dn') ?: $report->no_dn,
             'scan_file' => $name,
-            'updated_by' => Auth::id(),
+            'created_by' => Auth::id(),
         ]);
+        $report->update(['updated_by' => Auth::id()]);
 
         return response()->json(['status' => true, 'message' => 'Scan uploaded']);
     }
 
     public function downloadScan(Request $request)
     {
-        $report = DnReport::findOrFail($request->get('id'));
-        $name = basename($report->scan_file ?? '');
+        $dnFile = DnReportFile::findOrFail($request->get('id'));
+        $name = basename($dnFile->scan_file ?? '');
         $path = 'dn_scans/' . $name;
 
         abort_unless($name !== '' && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->download($path, 'DN-' . ($report->no_dn ?: $report->id) . '.' . pathinfo($name, PATHINFO_EXTENSION));
+        return Storage::disk('local')->download($path, 'DN-' . ($dnFile->no_dn ?: $dnFile->id) . '.' . pathinfo($name, PATHINFO_EXTENSION));
+    }
+
+    public function destroyScan(Request $request): JsonResponse
+    {
+        $dnFile = DnReportFile::findOrFail($request->get('id'));
+
+        Storage::disk('local')->delete('dn_scans/' . basename($dnFile->scan_file ?? ''));
+        $dnFile->delete();
+
+        return response()->json(['status' => true, 'message' => 'Scan deleted']);
     }
 
     public function destroy(Request $request): JsonResponse
     {
-        $report = DnReport::findOrFail($request->get('id'));
+        $report = DnReport::with('files')->findOrFail($request->get('id'));
+
+        foreach ($report->files as $dnFile) {
+            Storage::disk('local')->delete('dn_scans/' . basename($dnFile->scan_file ?? ''));
+        }
 
         if ($report->scan_file) {
             Storage::disk('local')->delete('dn_scans/' . basename($report->scan_file));
@@ -199,7 +213,7 @@ class DnReportController extends Controller
 
     public function downloadExcel(Request $request): StreamedResponse
     {
-        $reports = $this->filteredQuery($request)->with('customer')->latest()->get();
+        $reports = $this->filteredQuery($request)->with('customer', 'files')->latest()->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -218,7 +232,7 @@ class DnReportController extends Controller
             $sheet->setCellValue('A' . $row, $no);
             $sheet->setCellValue('B' . $row, $report->no_sttb);
             $sheet->setCellValue('C' . $row, $report->no_bp);
-            $sheet->setCellValue('D' . $row, $report->no_dn);
+            $sheet->setCellValue('D' . $row, collect([$report->no_dn])->merge($report->files->pluck('no_dn'))->filter()->unique()->implode(', '));
             $sheet->setCellValue('E' . $row, $report->customer->name ?? '-');
             $sheet->setCellValue('F' . $row, $report->city);
             $sheet->setCellValue('G' . $row, DnReport::STATUS_LABELS[$report->status] ?? $report->status);
@@ -251,7 +265,7 @@ class DnReportController extends Controller
 
     public function downloadPdf(Request $request)
     {
-        $reports = $this->filteredQuery($request)->with('customer')->latest()->get();
+        $reports = $this->filteredQuery($request)->with('customer', 'files')->latest()->get();
 
         $pdf = Pdf::loadView('pdf.dn-report', compact('reports'))->setPaper('a4', 'landscape');
 
@@ -265,6 +279,9 @@ class DnReportController extends Controller
             ->when($request->get('status'), fn($q, $v) => $q->where('status', $v))
             ->when($request->get('no_sttb'), fn($q, $v) => $q->where('no_sttb', 'like', "%{$v}%"))
             ->when($request->get('no_bp'), fn($q, $v) => $q->where('no_bp', 'like', "%{$v}%"))
-            ->when($request->get('no_dn'), fn($q, $v) => $q->where('no_dn', 'like', "%{$v}%"));
+            ->when($request->get('no_dn'), fn($q, $v) => $q->where(
+                fn($q) => $q->where('no_dn', 'like', "%{$v}%")
+                    ->orWhereHas('files', fn($f) => $f->where('no_dn', 'like', "%{$v}%"))
+            ));
     }
 }

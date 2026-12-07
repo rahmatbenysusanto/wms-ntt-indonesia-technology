@@ -229,6 +229,7 @@ Route::middleware(AuthLoginMiddleware::class)->group(function () {
         Route::post('/status', 'advanceStatus')->name('inventory.dn-report.status');
         Route::post('/upload-scan', 'uploadScan')->name('inventory.dn-report.upload-scan');
         Route::get('/download-scan', 'downloadScan')->name('inventory.dn-report.download-scan');
+        Route::delete('/destroy-scan', 'destroyScan')->name('inventory.dn-report.destroy-scan');
         Route::delete('/destroy', 'destroy')->name('inventory.dn-report.destroy');
         Route::get('/download-excel', 'downloadExcel')->name('inventory.dn-report.download-excel');
         Route::get('/download-pdf', 'downloadPdf')->name('inventory.dn-report.download-pdf');
