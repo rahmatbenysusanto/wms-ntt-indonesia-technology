@@ -51,7 +51,7 @@ class DnReportController extends Controller
 
     public function detail(Request $request): View
     {
-        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'signedBy', 'returnedBy', 'files.createdBy'])
+        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'signedBy', 'returnedBy', 'receivedByClientBy', 'files.createdBy'])
             ->findOrFail($request->get('id'));
         $title = 'DN Report';
 
@@ -133,6 +133,12 @@ class DnReportController extends Controller
         }
         if ($next === 'returned' && $request->post('pic')) {
             $extra['received_by_name'] = $request->post('pic');
+        }
+        if ($next === 'signed' && $request->post('pic')) {
+            $extra['signed_pic'] = $request->post('pic');
+        }
+        if ($next === 'received_by_client') {
+            $extra['received_by_client_pic'] = $request->post('pic') ?: $report->received_by_name;
         }
 
         $report->update([
@@ -220,7 +226,8 @@ class DnReportController extends Controller
 
         $headers = [
             'No', 'No STTB', 'No BP', 'No DN', 'Client', 'City', 'Status',
-            'Released At', 'Handed to Movers At', 'Mover PIC', 'Signed At', 'Returned At', 'Received By', 'Note',
+            'Released At', 'Handed to Movers At', 'Mover PIC', 'Signed At', 'Signed By', 'Returned At', 'Received By',
+            'Received by Client At', 'Received by Client PIC', 'Note',
         ];
         foreach ($headers as $i => $header) {
             $sheet->setCellValue([$i + 1, 1], $header);
@@ -240,9 +247,12 @@ class DnReportController extends Controller
             $sheet->setCellValue('I' . $row, $report->handed_to_movers_at?->format('Y-m-d H:i'));
             $sheet->setCellValue('J' . $row, $report->handed_to_movers_pic);
             $sheet->setCellValue('K' . $row, $report->signed_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('L' . $row, $report->returned_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('M' . $row, $report->received_by_name);
-            $sheet->setCellValue('N' . $row, $report->note);
+            $sheet->setCellValue('L' . $row, $report->signed_pic);
+            $sheet->setCellValue('M' . $row, $report->returned_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('N' . $row, $report->received_by_name);
+            $sheet->setCellValue('O' . $row, $report->received_by_client_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('P' . $row, $report->received_by_client_pic);
+            $sheet->setCellValue('Q' . $row, $report->note);
             $row++;
             $no++;
         }

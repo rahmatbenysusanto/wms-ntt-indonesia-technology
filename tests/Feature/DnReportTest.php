@@ -148,6 +148,40 @@ class DnReportTest extends TestCase
         $this->assertSame('Client Jakarta', $report->received_by_name);
     }
 
+    public function test_signed_pic_and_received_by_client_stage(): void
+    {
+        $report = $this->report(['status' => 'handed_to_movers']);
+        $user = $this->user();
+
+        $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), [
+                'id' => $report->id,
+                'status' => 'signed',
+                'pic' => 'Pak Budi',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+        $this->assertSame('Pak Budi', $report->refresh()->signed_pic);
+
+        foreach (['returned', 'received_by_client'] as $status) {
+            $this->actingAs($user)
+                ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => $status])
+                ->assertOk()
+                ->assertJson(['status' => true]);
+        }
+
+        $report->refresh();
+        $this->assertSame('received_by_client', $report->status);
+        $this->assertNotNull($report->received_by_client_at);
+        $this->assertSame($user->id, $report->received_by_client_by);
+        $this->assertNull($report->nextStatus());
+
+        $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'received_by_client'])
+            ->assertOk()
+            ->assertJson(['status' => false]);
+    }
+
     public function test_store_accepts_manual_released_at(): void
     {
         $this->actingAs($this->user())

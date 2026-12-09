@@ -10,13 +10,14 @@ class DnReport extends Model
 {
     protected $table = 'dn_reports';
 
-    public const STATUS_FLOW = ['released', 'handed_to_movers', 'signed', 'returned'];
+    public const STATUS_FLOW = ['released', 'handed_to_movers', 'signed', 'returned', 'received_by_client'];
 
     public const STATUS_LABELS = [
         'released' => 'Released by Client',
         'handed_to_movers' => 'Handed to Movers',
         'signed' => 'Signed by Customer',
         'returned' => 'Returned to Jakarta',
+        'received_by_client' => 'Received by Client',
     ];
 
     protected $fillable = [
@@ -33,9 +34,13 @@ class DnReport extends Model
         'handed_to_movers_pic',
         'signed_by',
         'signed_at',
+        'signed_pic',
         'returned_by',
         'returned_at',
         'received_by_name',
+        'received_by_client_by',
+        'received_by_client_at',
+        'received_by_client_pic',
         'scan_file',
         'note',
         'created_by',
@@ -49,6 +54,7 @@ class DnReport extends Model
             'handed_to_movers_at' => 'datetime',
             'signed_at' => 'datetime',
             'returned_at' => 'datetime',
+            'received_by_client_at' => 'datetime',
         ];
     }
 
@@ -93,6 +99,11 @@ class DnReport extends Model
     public function returnedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'returned_by', 'id');
+    }
+
+    public function receivedByClientBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by_client_by', 'id');
     }
 
     public function nextStatus(): ?string

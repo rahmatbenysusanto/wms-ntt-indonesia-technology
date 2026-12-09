@@ -9,6 +9,7 @@
             'handed_to_movers' => ['at' => $report->handed_to_movers_at, 'by' => $report->handedToMoversBy],
             'signed' => ['at' => $report->signed_at, 'by' => $report->signedBy],
             'returned' => ['at' => $report->returned_at, 'by' => $report->returnedBy],
+            'received_by_client' => ['at' => $report->received_by_client_at, 'by' => $report->receivedByClientBy],
         ];
     @endphp
 
@@ -36,6 +37,7 @@
                             'handed_to_movers' => 'bg-warning',
                             'signed' => 'bg-info',
                             'returned' => 'bg-success',
+                            'received_by_client' => 'bg-success',
                             default => 'bg-secondary',
                         } }}">{{ \App\Models\DnReport::STATUS_LABELS[$report->status] ?? $report->status }}</span>
                 </div>
@@ -115,8 +117,14 @@
                                             @if ($key === 'handed_to_movers' && $report->handed_to_movers_pic)
                                                 <div class="small text-muted">PIC: {{ $report->handed_to_movers_pic }}</div>
                                             @endif
+                                            @if ($key === 'signed' && $report->signed_pic)
+                                                <div class="small text-muted">Signed By: {{ $report->signed_pic }}</div>
+                                            @endif
                                             @if ($key === 'returned' && $report->received_by_name)
                                                 <div class="small text-muted">Received by: {{ $report->received_by_name }}</div>
+                                            @endif
+                                            @if ($key === 'received_by_client' && $report->received_by_client_pic)
+                                                <div class="small text-muted">Received by: {{ $report->received_by_client_pic }}</div>
                                             @endif
                                         </td>
                                     </tr>
@@ -207,7 +215,11 @@
             const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
             const picLabel = status === 'handed_to_movers'
                 ? 'PIC yang menyerahkan ke mover'
-                : (status === 'returned' ? 'Nama PIC / client yang menerima DN' : 'PIC (opsional)');
+                : (status === 'signed'
+                    ? 'Signed By (nama PIC customer yang tanda tangan)'
+                    : (status === 'returned'
+                        ? 'Nama PIC / client yang menerima DN'
+                        : 'Nama PIC client yang menerima DN'));
 
             Swal.fire({
                 title: 'Advance status?',

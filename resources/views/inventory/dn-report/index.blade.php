@@ -101,7 +101,7 @@
                                     <th>Mover PIC</th>
                                     <th>Signed At</th>
                                     <th>Returned At</th>
-                                    <th>Received By</th>
+                                    <th>Received by Client</th>
                                     <th>Scan</th>
                                     <th>Action</th>
                                 </tr>
@@ -127,6 +127,7 @@
                                                     'handed_to_movers' => 'bg-warning',
                                                     'signed' => 'bg-info',
                                                     'returned' => 'bg-success',
+                                                    'received_by_client' => 'bg-success',
                                                     default => 'bg-secondary',
                                                 };
                                             @endphp
@@ -134,12 +135,26 @@
                                                 class="badge {{ $badge }}">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</span>
                                         </td>
                                         <td>{{ $item->handed_to_movers_pic ?? '-' }}</td>
-                                        <td>{{ $item->signed_at?->format('d M Y H:i') ?? '-' }}</td>
+                                        <td>
+                                            {{ $item->signed_at?->format('d M Y H:i') ?? '-' }}
+                                            @if ($item->signed_pic)
+                                                <div class="small text-muted">Signed By: {{ $item->signed_pic }}</div>
+                                            @endif
+                                        </td>
                                         <td>{{ $item->returned_at?->format('d M Y H:i') ?? '-' }}</td>
                                         <td>
-                                            @if ($item->status === 'returned')
-                                                <span class="badge bg-success-subtle text-success">Completed — back to Jakarta</span>
-                                                <div class="small text-muted">{{ $item->received_by_name ?? '-' }}</div>
+                                            @if ($item->status === 'received_by_client')
+                                                <span class="badge bg-success-subtle text-success">Received by client</span>
+                                                <div class="small text-muted">
+                                                    {{ $item->received_by_client_at?->format('d M Y H:i') ?? '-' }}</div>
+                                                @if ($item->received_by_client_pic)
+                                                    <div class="small text-muted">PIC: {{ $item->received_by_client_pic }}</div>
+                                                @endif
+                                            @elseif ($item->status === 'returned')
+                                                <span class="badge bg-success-subtle text-success">Returned to Jakarta</span>
+                                                @if ($item->received_by_name)
+                                                    <div class="small text-muted">PIC: {{ $item->received_by_name }}</div>
+                                                @endif
                                             @else
                                                 -
                                             @endif
