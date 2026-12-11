@@ -99,6 +99,7 @@
                                     <th>City</th>
                                     <th class="text-center">Status</th>
                                     <th>Mover PIC</th>
+                                    <th>On Delivery</th>
                                     <th>Signed At</th>
                                     <th>Returned At</th>
                                     <th>Received by Client</th>
@@ -125,6 +126,7 @@
                                                 $badge = match ($item->status) {
                                                     'released' => 'bg-secondary',
                                                     'handed_to_movers' => 'bg-warning',
+                                                    'on_delivery' => 'bg-primary',
                                                     'signed' => 'bg-info',
                                                     'returned' => 'bg-success',
                                                     'received_by_client' => 'bg-success',
@@ -135,6 +137,12 @@
                                                 class="badge {{ $badge }}">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</span>
                                         </td>
                                         <td>{{ $item->handed_to_movers_pic ?? '-' }}</td>
+                                        <td>
+                                            {{ $item->on_delivery_at?->format('d M Y H:i') ?? '-' }}
+                                            @if ($item->on_delivery_pic)
+                                                <div class="small text-muted">PIC: {{ $item->on_delivery_pic }}</div>
+                                            @endif
+                                        </td>
                                         <td>
                                             {{ $item->signed_at?->format('d M Y H:i') ?? '-' }}
                                             @if ($item->signed_pic)

@@ -51,7 +51,7 @@ class DnReportController extends Controller
 
     public function detail(Request $request): View
     {
-        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'signedBy', 'returnedBy', 'receivedByClientBy', 'files.createdBy'])
+        $report = DnReport::with(['customer', 'createdBy', 'updatedBy', 'releasedBy', 'handedToMoversBy', 'onDeliveryBy', 'signedBy', 'returnedBy', 'receivedByClientBy', 'files.createdBy'])
             ->findOrFail($request->get('id'));
         $title = 'DN Report';
 
@@ -96,11 +96,17 @@ class DnReportController extends Controller
             'city' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'released_at' => 'nullable|date',
+            'handed_to_movers_pic' => 'nullable|string|max:255',
+            'on_delivery_pic' => 'nullable|string|max:255',
+            'signed_pic' => 'nullable|string|max:255',
+            'received_by_name' => 'nullable|string|max:255',
+            'received_by_client_pic' => 'nullable|string|max:255',
         ]);
 
         $report = DnReport::findOrFail($request->post('id'));
         $report->update([
             ...$request->only('no_sttb', 'no_bp', 'no_dn', 'customer_id', 'city', 'note', 'released_at'),
+            ...$request->only('handed_to_movers_pic', 'on_delivery_pic', 'signed_pic', 'received_by_name', 'received_by_client_pic'),
             'updated_by' => Auth::id(),
         ]);
 
@@ -130,6 +136,9 @@ class DnReportController extends Controller
         $extra = [];
         if ($next === 'handed_to_movers' && $request->post('pic')) {
             $extra['handed_to_movers_pic'] = $request->post('pic');
+        }
+        if ($next === 'on_delivery' && $request->post('pic')) {
+            $extra['on_delivery_pic'] = $request->post('pic');
         }
         if ($next === 'returned' && $request->post('pic')) {
             $extra['received_by_name'] = $request->post('pic');
@@ -226,7 +235,8 @@ class DnReportController extends Controller
 
         $headers = [
             'No', 'No STTB', 'No BP', 'No DN', 'Client', 'City', 'Status',
-            'Released At', 'Handed to Movers At', 'Mover PIC', 'Signed At', 'Signed By', 'Returned At', 'Received By',
+            'Released At', 'Handed to Movers At', 'Mover PIC', 'On Delivery At', 'Delivery PIC',
+            'Signed At', 'Signed By', 'Returned At', 'Received By',
             'Received by Client At', 'Received by Client PIC', 'Note',
         ];
         foreach ($headers as $i => $header) {
@@ -246,13 +256,15 @@ class DnReportController extends Controller
             $sheet->setCellValue('H' . $row, $report->released_at?->format('Y-m-d H:i'));
             $sheet->setCellValue('I' . $row, $report->handed_to_movers_at?->format('Y-m-d H:i'));
             $sheet->setCellValue('J' . $row, $report->handed_to_movers_pic);
-            $sheet->setCellValue('K' . $row, $report->signed_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('L' . $row, $report->signed_pic);
-            $sheet->setCellValue('M' . $row, $report->returned_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('N' . $row, $report->received_by_name);
-            $sheet->setCellValue('O' . $row, $report->received_by_client_at?->format('Y-m-d H:i'));
-            $sheet->setCellValue('P' . $row, $report->received_by_client_pic);
-            $sheet->setCellValue('Q' . $row, $report->note);
+            $sheet->setCellValue('K' . $row, $report->on_delivery_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('L' . $row, $report->on_delivery_pic);
+            $sheet->setCellValue('M' . $row, $report->signed_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('N' . $row, $report->signed_pic);
+            $sheet->setCellValue('O' . $row, $report->returned_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('P' . $row, $report->received_by_name);
+            $sheet->setCellValue('Q' . $row, $report->received_by_client_at?->format('Y-m-d H:i'));
+            $sheet->setCellValue('R' . $row, $report->received_by_client_pic);
+            $sheet->setCellValue('S' . $row, $report->note);
             $row++;
             $no++;
         }

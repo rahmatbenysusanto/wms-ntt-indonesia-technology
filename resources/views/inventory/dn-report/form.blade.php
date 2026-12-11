@@ -73,6 +73,21 @@
                                     value="{{ old('released_at', $report?->released_at?->format('Y-m-d\TH:i')) }}">
                                 <small class="text-muted">Kosongkan untuk pakai waktu sekarang.</small>
                             </div>
+                            @if ($isEdit)
+                                @foreach ([
+                                    'handed_to_movers_pic' => 'Mover PIC',
+                                    'on_delivery_pic' => 'Delivery PIC / Driver',
+                                    'signed_pic' => 'Signed By - Customer',
+                                    'received_by_name' => 'Received By - Returned to Jakarta',
+                                    'received_by_client_pic' => 'Received by Client PIC',
+                                ] as $field => $label)
+                                    <div class="col-md-4">
+                                        <label class="form-label">{{ $label }}</label>
+                                        <input type="text" class="form-control" name="{{ $field }}"
+                                            value="{{ old($field, $report->$field) }}">
+                                    </div>
+                                @endforeach
+                            @endif
                             <div class="col-12">
                                 <label class="form-label">Note</label>
                                 <textarea class="form-control" name="note" rows="3">{{ old('note', $report->note ?? '') }}</textarea>

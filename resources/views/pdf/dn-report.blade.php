@@ -69,6 +69,8 @@
                 <th style="width:9%">Released At</th>
                 <th style="width:9%">Handed to Movers</th>
                 <th style="width:8%">Mover PIC</th>
+                <th style="width:9%">On Delivery At</th>
+                <th style="width:8%">Delivery PIC</th>
                 <th style="width:9%">Signed At</th>
                 <th style="width:8%">Signed By</th>
                 <th style="width:9%">Returned At</th>
@@ -90,6 +92,8 @@
                     <td class="c">{{ $item->released_at?->format('d M Y H:i') ?? '-' }}</td>
                     <td class="c">{{ $item->handed_to_movers_at?->format('d M Y H:i') ?? '-' }}</td>
                     <td class="c">{{ $item->handed_to_movers_pic ?? '-' }}</td>
+                    <td class="c">{{ $item->on_delivery_at?->format('d M Y H:i') ?? '-' }}</td>
+                    <td class="c">{{ $item->on_delivery_pic ?? '-' }}</td>
                     <td class="c">{{ $item->signed_at?->format('d M Y H:i') ?? '-' }}</td>
                     <td class="c">{{ $item->signed_pic ?? '-' }}</td>
                     <td class="c">{{ $item->returned_at?->format('d M Y H:i') ?? '-' }}</td>
@@ -99,7 +103,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="16" class="c">No data</td>
+                    <td colspan="18" class="c">No data</td>
                 </tr>
             @endforelse
         </tbody>

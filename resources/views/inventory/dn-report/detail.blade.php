@@ -7,6 +7,7 @@
         $stages = [
             'released' => ['at' => $report->released_at, 'by' => $report->releasedBy],
             'handed_to_movers' => ['at' => $report->handed_to_movers_at, 'by' => $report->handedToMoversBy],
+            'on_delivery' => ['at' => $report->on_delivery_at, 'by' => $report->onDeliveryBy],
             'signed' => ['at' => $report->signed_at, 'by' => $report->signedBy],
             'returned' => ['at' => $report->returned_at, 'by' => $report->returnedBy],
             'received_by_client' => ['at' => $report->received_by_client_at, 'by' => $report->receivedByClientBy],
@@ -35,6 +36,7 @@
                         class="badge fs-6 {{ match ($report->status) {
                             'released' => 'bg-secondary',
                             'handed_to_movers' => 'bg-warning',
+                            'on_delivery' => 'bg-primary',
                             'signed' => 'bg-info',
                             'returned' => 'bg-success',
                             'received_by_client' => 'bg-success',
@@ -116,6 +118,9 @@
                                             {{ $stages[$key]['by']->name ?? '-' }}
                                             @if ($key === 'handed_to_movers' && $report->handed_to_movers_pic)
                                                 <div class="small text-muted">PIC: {{ $report->handed_to_movers_pic }}</div>
+                                            @endif
+                                            @if ($key === 'on_delivery' && $report->on_delivery_pic)
+                                                <div class="small text-muted">PIC: {{ $report->on_delivery_pic }}</div>
                                             @endif
                                             @if ($key === 'signed' && $report->signed_pic)
                                                 <div class="small text-muted">Signed By: {{ $report->signed_pic }}</div>
@@ -213,13 +218,12 @@
         function advanceStatus(status) {
             const now = new Date();
             const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-            const picLabel = status === 'handed_to_movers'
-                ? 'PIC yang menyerahkan ke mover'
-                : (status === 'signed'
-                    ? 'Signed By (nama PIC customer yang tanda tangan)'
-                    : (status === 'returned'
-                        ? 'Nama PIC / client yang menerima DN'
-                        : 'Nama PIC client yang menerima DN'));
+            const picLabel = {
+                handed_to_movers: 'PIC yang menyerahkan ke mover',
+                on_delivery: 'Nama driver / PIC pengiriman',
+                signed: 'Signed By (nama PIC customer yang tanda tangan)',
+                returned: 'Nama PIC / client yang menerima DN',
+            }[status] || 'Nama PIC client yang menerima DN';
 
             Swal.fire({
                 title: 'Advance status?',

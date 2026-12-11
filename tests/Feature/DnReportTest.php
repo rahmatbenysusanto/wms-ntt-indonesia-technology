@@ -87,6 +87,11 @@ class DnReportTest extends TestCase
 
         // Scan upload is optional - advancing to signed must not require it.
         $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'on_delivery'])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'signed'])
             ->assertOk()
             ->assertJson(['status' => true]);
@@ -123,15 +128,29 @@ class DnReportTest extends TestCase
         $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), [
                 'id' => $report->id,
-                'status' => 'signed',
+                'status' => 'on_delivery',
                 'at' => '2026-11-01 08:30',
+                'pic' => 'Driver Joko',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $report->refresh();
+        $this->assertSame('Driver Joko', $report->on_delivery_pic);
+
+        $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), [
+                'id' => $report->id,
+                'status' => 'signed',
+                'at' => '2026-11-01 10:00',
                 'pic' => 'Pak Budi',
             ])
             ->assertOk()
             ->assertJson(['status' => true]);
 
         $report->refresh();
-        $this->assertSame('2026-11-01 08:30', $report->signed_at->format('Y-m-d H:i'));
+        $this->assertSame('2026-11-01 10:00', $report->signed_at->format('Y-m-d H:i'));
+        $this->assertSame('Pak Budi', $report->signed_pic);
 
         $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), [
@@ -152,6 +171,11 @@ class DnReportTest extends TestCase
     {
         $report = $this->report(['status' => 'handed_to_movers']);
         $user = $this->user();
+
+        $this->actingAs($user)
+            ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'on_delivery'])
+            ->assertOk()
+            ->assertJson(['status' => true]);
 
         $this->actingAs($user)
             ->postJson(route('inventory.dn-report.status'), [
@@ -180,6 +204,25 @@ class DnReportTest extends TestCase
             ->postJson(route('inventory.dn-report.status'), ['id' => $report->id, 'status' => 'received_by_client'])
             ->assertOk()
             ->assertJson(['status' => false]);
+    }
+
+    public function test_update_can_fill_pic_names(): void
+    {
+        $report = $this->report(['status' => 'signed']);
+
+        $this->actingAs($this->user())
+            ->postJson(route('inventory.dn-report.update'), [
+                'id' => $report->id,
+                'no_dn' => $report->no_dn,
+                'signed_pic' => 'Bapak Bangi',
+                'received_by_name' => 'Bapak Nur',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => true]);
+
+        $report->refresh();
+        $this->assertSame('Bapak Bangi', $report->signed_pic);
+        $this->assertSame('Bapak Nur', $report->received_by_name);
     }
 
     public function test_store_accepts_manual_released_at(): void

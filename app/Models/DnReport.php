@@ -10,11 +10,12 @@ class DnReport extends Model
 {
     protected $table = 'dn_reports';
 
-    public const STATUS_FLOW = ['released', 'handed_to_movers', 'signed', 'returned', 'received_by_client'];
+    public const STATUS_FLOW = ['released', 'handed_to_movers', 'on_delivery', 'signed', 'returned', 'received_by_client'];
 
     public const STATUS_LABELS = [
         'released' => 'Released by Client',
         'handed_to_movers' => 'Handed to Movers',
+        'on_delivery' => 'On Delivery to Customer',
         'signed' => 'Signed by Customer',
         'returned' => 'Returned to Jakarta',
         'received_by_client' => 'Received by Client',
@@ -32,6 +33,9 @@ class DnReport extends Model
         'handed_to_movers_by',
         'handed_to_movers_at',
         'handed_to_movers_pic',
+        'on_delivery_by',
+        'on_delivery_at',
+        'on_delivery_pic',
         'signed_by',
         'signed_at',
         'signed_pic',
@@ -52,6 +56,7 @@ class DnReport extends Model
         return [
             'released_at' => 'datetime',
             'handed_to_movers_at' => 'datetime',
+            'on_delivery_at' => 'datetime',
             'signed_at' => 'datetime',
             'returned_at' => 'datetime',
             'received_by_client_at' => 'datetime',
@@ -89,6 +94,11 @@ class DnReport extends Model
     public function handedToMoversBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'handed_to_movers_by', 'id');
+    }
+
+    public function onDeliveryBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'on_delivery_by', 'id');
     }
 
     public function signedBy(): BelongsTo
