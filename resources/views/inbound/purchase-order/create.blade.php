@@ -84,7 +84,9 @@
                                     <th style="min-width:100px">SLoc Desc</th>
                                     <th style="min-width:80px">Valuation</th>
                                     <th style="min-width:90px">PO Itm Qty <span class="text-danger">*</span></th>
+                                    @if (!shouldHidePrices())
                                     <th style="min-width:110px">Net Price <span class="text-danger">*</span></th>
+                                    @endif
                                     <th style="min-width:80px">Currency</th>
                                     <th style="min-width:60px">Action</th>
                                 </tr>
@@ -136,7 +138,11 @@
                     <td><input type="text" class="form-control form-control-sm" data-field="sloc_desc" placeholder="SLoc Desc"></td>
                     <td><input type="text" class="form-control form-control-sm" data-field="valuation" placeholder="Valuation"></td>
                     <td><input type="number" class="form-control form-control-sm" data-field="po_item_qty" placeholder="Qty" value="1" required></td>
+                    @if (!shouldHidePrices())
                     <td><input type="number" class="form-control form-control-sm" data-field="net_order_price" placeholder="Price" step="0.01" required></td>
+                    @else
+                    <td style="display:none"><input type="number" class="form-control form-control-sm" data-field="net_order_price" placeholder="Price" step="0.01" value="0"></td>
+                    @endif
                     <td>
                         <select class="form-control form-control-sm" data-field="currency">
                             <option value="IDR">IDR</option>

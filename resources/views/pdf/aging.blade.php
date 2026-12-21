@@ -101,7 +101,9 @@
                     <th>PO Item Desc</th>
                     <th>Prod Hierarchy Desc</th>
                     <th style="width: 7%; text-align: center;">Stock</th>
+                    @if (!shouldHidePrices())
                     <th style="width: 10%;">Nominal</th>
+                    @endif
                     <th style="width: 10%;">Aging Date</th>
                     <th style="width: 10%;">Serial Number</th>
                 </tr>

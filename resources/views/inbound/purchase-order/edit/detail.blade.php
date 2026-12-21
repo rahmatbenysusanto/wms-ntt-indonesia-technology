@@ -137,10 +137,12 @@
                                 <label class="form-label">Valuation</label>
                                 <input type="text" class="form-control" value="{{ $detail->valuation }}" readonly>
                             </div>
+                            @if (!shouldHidePrices())
                             <div class="mb-3">
                                 <label class="form-label">Net Order Price</label>
                                 <input type="number" class="form-control" value="{{ $detail->net_order_price }}" readonly>
                             </div>
+                            @endif
                         </div>
                         <div class="col-6">
                             <div class="mb-3">

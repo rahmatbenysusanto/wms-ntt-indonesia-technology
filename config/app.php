@@ -123,4 +123,16 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Price Visibility
+    |--------------------------------------------------------------------------
+    |
+    | When set to true, hides all price/nominal values from UI, forms, exports,
+    | and API responses. Data remains in database unchanged.
+    |
+    */
+
+    'hide_prices' => (bool) env('HIDE_PRICES', false),
+
 ];

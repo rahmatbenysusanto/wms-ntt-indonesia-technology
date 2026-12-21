@@ -1903,7 +1903,9 @@ class InboundController extends Controller
         $sheet->setCellValue('D' . $column, $detail->po_item_desc);
         $sheet->setCellValue('E' . $column, $detail->prod_hierarchy_desc);
         $sheet->setCellValue('F' . $column, $detail->po_item_qty);
-        $sheet->setCellValue('G' . $column, $detail->net_order_price);
+        if (!shouldHidePrices()) {
+            $sheet->setCellValue('G' . $column, $detail->net_order_price);
+        }
         $sheet->setCellValue('H' . $column, $detail->qty_qc);
     }
 

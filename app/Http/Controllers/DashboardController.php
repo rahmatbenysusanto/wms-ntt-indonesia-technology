@@ -234,28 +234,28 @@ class DashboardController extends Controller
 
         $agingType1 = (clone $queryAging)->whereBetween('inventory_detail.aging_date', [Carbon::now()->subDays(90)->startOfDay(), Carbon::now()->subDays(0)->endOfDay()])
             ->select([
-                DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'),
+                (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')),
                 DB::raw('SUM(inventory_detail.qty) as qty'),
             ])
             ->first();
 
         $agingType2 = (clone $queryAging)->whereBetween('inventory_detail.aging_date', [Carbon::now()->subDays(180)->startOfDay(), Carbon::now()->subDays(91)->endOfDay()])
             ->select([
-                DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'),
+                (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')),
                 DB::raw('SUM(inventory_detail.qty) as qty'),
             ])
             ->first();
 
         $agingType3 = (clone $queryAging)->whereBetween('inventory_detail.aging_date', [Carbon::now()->subDays(365)->startOfDay(), Carbon::now()->subDays(181)->endOfDay()])
             ->select([
-                DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'),
+                (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')),
                 DB::raw('SUM(inventory_detail.qty) as qty'),
             ])
             ->first();
 
         $agingType4 = (clone $queryAging)->where('inventory_detail.aging_date', '<', Carbon::now()->subDays(365)->startOfDay())
             ->select([
-                DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'),
+                (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')),
                 DB::raw('SUM(inventory_detail.qty) as qty'),
             ])
             ->first();
@@ -272,7 +272,7 @@ class DashboardController extends Controller
             ->selectRaw("
                 DATE_FORMAT(inventory_detail.aging_date, '%Y-%m') as month,
                 SUM(inventory_detail.qty) as total_qty,
-                SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total_value
+                " . (shouldHidePrices() ? '0' : 'SUM(inventory_detail.qty * purchase_order_detail.net_order_price)') . " as total_value
             ")
             ->groupBy('month')
             ->orderBy('month')
@@ -287,7 +287,7 @@ class DashboardController extends Controller
             ->selectRaw("
                 CONCAT(storage.raw, ' - ', storage.area, ' - ', storage.rak, ' - ', storage.bin) as storage_name,
                 SUM(inventory_detail.qty) as total_qty,
-                SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total_value
+                " . (shouldHidePrices() ? '0' : 'SUM(inventory_detail.qty * purchase_order_detail.net_order_price)') . " as total_value
             ")
             ->groupBy('storage.id', 'storage.raw', 'storage.area', 'storage.rak', 'storage.bin')
             ->orderByDesc('total_value')
@@ -328,7 +328,7 @@ class DashboardController extends Controller
                         'purchase_order_detail.prod_hierarchy_desc',
                         'inventory_detail.aging_date',
                         DB::raw('SUM(inventory_detail.qty) as qty'),
-                        DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')
+                        (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'))
                     ])
                     ->groupBy(
                         'purchase_order.purc_doc',
@@ -374,7 +374,7 @@ class DashboardController extends Controller
                         'purchase_order_detail.prod_hierarchy_desc',
                         'inventory_detail.aging_date',
                         DB::raw('SUM(inventory_detail.qty) as qty'),
-                        DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')
+                        (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'))
                     ])
                     ->groupBy(
                         'purchase_order.purc_doc',
@@ -420,7 +420,7 @@ class DashboardController extends Controller
                         'purchase_order_detail.prod_hierarchy_desc',
                         'inventory_detail.aging_date',
                         DB::raw('SUM(inventory_detail.qty) as qty'),
-                        DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')
+                        (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'))
                     ])
                     ->groupBy(
                         'purchase_order.purc_doc',
@@ -464,7 +464,7 @@ class DashboardController extends Controller
                         'purchase_order_detail.prod_hierarchy_desc',
                         'inventory_detail.aging_date',
                         DB::raw('SUM(inventory_detail.qty) as qty'),
-                        DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total')
+                        (shouldHidePrices() ? DB::raw('0 as total') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) as total'))
                     ])
                     ->groupBy(
                         'purchase_order.purc_doc',
@@ -521,7 +521,7 @@ class DashboardController extends Controller
                 ->leftJoin('purchase_order_detail', 'purchase_order_detail.id', '=', 'inventory_package_item.purchase_order_detail_id')
                 ->where('outbound_detail.outbound_id', $item->id)
                 ->select([
-                    DB::raw('SUM(outbound_detail.qty * purchase_order_detail.net_order_price) as price'),
+                    (shouldHidePrices() ? DB::raw('0 as price') : DB::raw('SUM(outbound_detail.qty * purchase_order_detail.net_order_price) as price')),
                 ])
                 ->value('price');
         }
@@ -542,7 +542,7 @@ class DashboardController extends Controller
             ->where('outbound.type', 'outbound')
             ->whereMonth('outbound.created_at', now()->month)
             ->whereYear('outbound.created_at', now()->year)
-            ->sum(DB::raw('outbound_detail.qty * purchase_order_detail.net_order_price'));
+            ->sum(shouldHidePrices() ? DB::raw('0') : DB::raw('outbound_detail.qty * purchase_order_detail.net_order_price'));
 
         // Monthly outbound trend
         $monthlyOutbound = DB::table('outbound')

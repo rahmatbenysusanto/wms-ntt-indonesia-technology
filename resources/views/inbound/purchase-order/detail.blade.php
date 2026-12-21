@@ -71,8 +71,10 @@
                                     <th>SLoc Desc</th>
                                     <th>Valuation</th>
                                     <th class="text-center">PO Itm Qty</th>
+                                    @if (!shouldHidePrices())
                                     <th>Price (USD)</th>
                                     <th>Price (IDR)</th>
+                                    @endif
                                     <th class="text-center">QTY QC</th>
                                 </tr>
                             </thead>
@@ -92,8 +94,10 @@
                                         <td>{{ $product->sloc_desc }}</td>
                                         <td>{{ $product->valuation }}</td>
                                         <td class="text-center fw-bold">{{ number_format($product->po_item_qty) }}</td>
+                                        @if (!shouldHidePrices())
                                         <td>${{ number_format($product->net_order_price) }}</td>
                                         <td>Rp{{ number_format($product->price_idr) }}</td>
+                                        @endif
                                         <td class="text-center fw-bold">{{ number_format($product->qty_qc) }}</td>
                                     </tr>
                                 @endforeach

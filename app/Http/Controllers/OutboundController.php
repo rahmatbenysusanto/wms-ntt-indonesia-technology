@@ -912,7 +912,7 @@ class OutboundController extends Controller
                 'outbound.deliv_loc',
                 'outbound.deliv_dest',
                 'outbound.delivery_note_number',
-                DB::raw('SUM(outbound_detail.qty * purchase_order_detail.net_order_price) as nominal')
+                (shouldHidePrices() ? DB::raw('0 as nominal') : DB::raw('SUM(outbound_detail.qty * purchase_order_detail.net_order_price) as nominal'))
             ])
             ->groupBy([
                 'outbound.id',

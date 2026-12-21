@@ -80,7 +80,9 @@
                                 <th>PO Item Desc</th>
                                 <th>Prod Hierarchy Desc</th>
                                 <th class="text-center">QTY</th>
+                                @if (!shouldHidePrices())
                                 <th>Nominal</th>
+                                @endif
                                 <th>Serial Number</th>
                             </tr>
                         </thead>

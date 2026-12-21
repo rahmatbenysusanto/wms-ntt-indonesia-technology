@@ -216,7 +216,9 @@
                     <td>${r.sloc_desc ?? ''}</td>
                     <td>${r.valuation ?? ''}</td>
                     <td>${r.po_item_qty ?? ''}</td>
+                    @if (!shouldHidePrices())
                     <td>${r.net_order_price ?? ''}</td>
+                    @endif
                     <td>${r.currency ?? ''}</td>`;
                 frag.appendChild(tr);
             }

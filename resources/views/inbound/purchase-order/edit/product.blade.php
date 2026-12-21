@@ -286,10 +286,16 @@
                         <label class="form-label">Valuation</label>
                         <input type="text" class="form-control" value="${product.valuation ?? ''}" onchange="changeValueProduct('valuation', this.value)">
                     </div>
+                    @if (!shouldHidePrices())
                     <div class="mb-3">
                         <label class="form-label">Net Order Price</label>
                         <input type="number" class="form-control" value="${product.net_order_price ?? 0}" onchange="changeValueProduct('net_order_price', this.value)">
                     </div>
+                    @else
+                    <div class="mb-3" style="display:none">
+                        <input type="number" class="form-control" value="0" data-field="net_order_price">
+                    </div>
+                    @endif
                 </div>
                 <div class="col-6">
                     <div class="mb-3">

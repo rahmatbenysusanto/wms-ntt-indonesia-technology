@@ -800,7 +800,7 @@ class GeneralRoomController extends Controller
                 'purchase_order_detail.prod_hierarchy_desc',
                 'inventory_package_item.is_parent',
                 DB::raw('SUM(inventory_detail.qty) AS qty'),
-                DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) AS nominal'),
+                (shouldHidePrices() ? DB::raw('0 AS nominal') : DB::raw('SUM(inventory_detail.qty * purchase_order_detail.net_order_price) AS nominal')),
             ])
             ->groupBy([
                 'purchase_order.purc_doc',
@@ -839,7 +839,7 @@ class GeneralRoomController extends Controller
             })
             ->sum('qty');
 
-        $inventoryNominal = $inventoryPackageItem * $purchaseOrderDetail->net_order_price;
+        $inventoryNominal = shouldHidePrices() ? 0 : ($inventoryPackageItem * $purchaseOrderDetail->net_order_price);
 
         $outboundDetail = DB::table('outbound_detail')
             ->leftJoin('outbound', 'outbound.id', '=', 'outbound_detail.outbound_id')
@@ -848,7 +848,7 @@ class GeneralRoomController extends Controller
             ->where('outbound.type', 'general room')
             ->sum('outbound_detail.qty');
 
-        $outboundNominal = $outboundDetail * $purchaseOrderDetail->net_order_price;
+        $outboundNominal = shouldHidePrices() ? 0 : ($outboundDetail * $purchaseOrderDetail->net_order_price);
 
         $serialNumberOutbound = DB::table('outbound')
             ->leftJoin('outbound_detail', 'outbound_detail.outbound_id', '=', 'outbound.id')

@@ -190,8 +190,7 @@ class WarehouseApiController extends Controller
                 'pod.material',
                 'pod.po_item_desc',
                 'pod.prod_hierarchy_desc',
-                'pod.net_order_price',
-                'pod.price_idr',
+                ...(shouldHidePrices() ? [] : ['pod.net_order_price', 'pod.price_idr']),
                 'pod.currency',
                 'c.name',
             ])

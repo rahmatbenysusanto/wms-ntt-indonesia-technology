@@ -99,7 +99,10 @@ class DashboardCustomerController extends Controller
             ->whereNotIn('idt.storage_id', [1,2,3,4])
             ->where('idt.qty', '!=', 0)
             ->when($customerId, fn($q) => $q->where('po.customer_id', $customerId))
-            ->selectRaw('COALESCE(SUM(idt.qty * COALESCE(pod.net_order_price,0)),0) as total')
+            ->selectRaw(shouldHidePrices() 
+                ? '0 as total'
+                : 'COALESCE(SUM(idt.qty * COALESCE(pod.net_order_price,0)),0) as total'
+            )
             ->value('total');
 
         // Additional stats
@@ -138,7 +141,10 @@ class DashboardCustomerController extends Controller
             ->leftJoin('customer as c', 'c.id', '=', 'po.customer_id')
             ->whereNotIn('idt.storage_id', [1,2,3,4])
             ->where('idt.qty', '!=', 0)
-            ->selectRaw('c.name, COALESCE(SUM(idt.qty * COALESCE(pod.net_order_price,0)),0) as total_value')
+            ->selectRaw(shouldHidePrices()
+                ? 'c.name, 0 as total_value'
+                : 'c.name, COALESCE(SUM(idt.qty * COALESCE(pod.net_order_price,0)),0) as total_value'
+            )
             ->groupBy('c.id', 'c.name')
             ->orderByDesc('total_value')
             ->limit(10)
@@ -218,7 +224,9 @@ class DashboardCustomerController extends Controller
         $aging = DB::table('inventory_detail')
             ->whereNotIn('storage_id', [1,2,3,4])
             ->leftJoin('purchase_order_detail', 'purchase_order_detail.id', '=', 'inventory_detail.purchase_order_detail_id')
-            ->selectRaw("
+            ->selectRaw(shouldHidePrices()
+                ? "0 AS day_1_90, 0 AS day_91_180, 0 AS day_181_365, 0 AS day_gt_365"
+                : "
                 SUM(
                     CASE
                         WHEN DATEDIFF(CURDATE(), inventory_detail.aging_date) BETWEEN 0 AND 90
@@ -272,7 +280,9 @@ class DashboardCustomerController extends Controller
             $aging = DB::table('inventory_detail')
                 ->leftJoin('purchase_order_detail', 'purchase_order_detail.id', '=', 'inventory_detail.purchase_order_detail_id')
                 ->where('inventory_detail.storage_id', $item->id)
-                ->selectRaw("
+                ->selectRaw(shouldHidePrices()
+                ? "0 AS day_1_90, 0 AS day_91_180, 0 AS day_181_365, 0 AS day_gt_365"
+                : "
                 SUM(
                     CASE
                         WHEN DATEDIFF(CURDATE(), inventory_detail.aging_date) BETWEEN 0 AND 90
