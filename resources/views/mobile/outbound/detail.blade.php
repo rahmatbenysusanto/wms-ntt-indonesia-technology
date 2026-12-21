@@ -59,7 +59,9 @@
                 </div>
                 <p class="text-xs font-semibold text-slate-700">{{ $detail->inventoryPackageItem?->purchaseOrderDetail?->material }}</p>
                 <p class="text-xs text-slate-500 truncate">{{ $detail->inventoryPackageItem?->purchaseOrderDetail?->po_item_desc }}</p>
+                @if (!shouldHidePrices())
                 <p class="text-xs text-slate-400 mt-1 font-medium">$ {{ number_format($detail->qty * ($detail->inventoryPackageItem?->purchaseOrderDetail?->net_order_price ?? 0)) }}</p>
+                @endif
             </div>
         </a>
     @empty

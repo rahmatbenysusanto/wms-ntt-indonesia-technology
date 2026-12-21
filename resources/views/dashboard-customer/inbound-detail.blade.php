@@ -85,7 +85,9 @@
                                     <th>Item</th>
                                     <th>Material</th>
                                     <th class="text-center">QTY</th>
+                                    @if (!shouldHidePrices())
                                     <th>Price</th>
+                                    @endif
                                     <th class="text-center">Status</th>
                                 </tr>
                             </thead>

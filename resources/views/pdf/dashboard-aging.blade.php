@@ -85,8 +85,10 @@
                     <th style="width: 8%;">Sales Doc</th>
                     <th>Material</th>
                     <th style="width: 7%; text-align: center;">Stock</th>
+                    @if (!shouldHidePrices())
                     <th style="width: 10%;">Nominal (USD)</th>
                     <th style="width: 10%;">Nominal (IDR)</th>
+                    @endif
                     <th style="width: 10%;">Aging Date</th>
                     <th style="width: 10%;">Serial Number</th>
                 </tr>
