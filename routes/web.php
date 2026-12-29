@@ -104,6 +104,8 @@ Route::middleware(AuthLoginMiddleware::class)->group(function () {
             Route::get('/detail', 'purchaseOrderDetail')->name('inbound.purchase-order-detail');
             Route::get('/upload', 'purchaseOrderUpload')->name('inbound.purchase-order-upload');
             Route::post('/upload', 'purchaseOrderUploadProcess')->name('inbound.purchase-order-upload-process');
+            Route::post('/upload-gr', 'purchaseOrderUploadGrProcess')->name('inbound.purchase-order-upload-gr-process');
+            Route::post('/upload-gr/existing', 'purchaseOrderUploadGrExisting')->name('inbound.purchase-order-upload-gr-existing');
             Route::get('/create', 'purchaseOrderManualCreate')->name('inbound.purchase-order-create');
             Route::post('/update-status', 'changeStatusPurchaseOrder')->name('inbound.changeStatusPurchaseOrder');
             Route::post('/update-koli', 'updateKoli')->name('inbound.update-koli');

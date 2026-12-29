@@ -19,15 +19,74 @@
         <div class="col-lg-12">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title mb-0">Dropzone</h4>
+                    <h4 class="card-title mb-0">Upload File</h4>
                 </div>
                 <div class="card-body">
-                    <p class="text-muted">Upload file excel hasil dari SAP</p>
+                    <label class="form-label">Format file</label>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="border rounded p-3 d-flex gap-2 h-100 mb-0" role="button">
+                                <input class="form-check-input flex-shrink-0" type="radio" name="uploadFormat" value="sap" checked>
+                                <span>
+                                    <span class="fw-semibold d-block">Format Lama (SAP lengkap)</span>
+                                    <span class="small text-muted">Ada kolom Pur. Doc., PO Itm Qty, Vendor name, dan Customer name.</span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="border rounded p-3 d-flex gap-2 h-100 mb-0" role="button">
+                                <input class="form-check-input flex-shrink-0" type="radio" name="uploadFormat" value="gr">
+                                <span>
+                                    <span class="fw-semibold d-block">Format Baru (GR/IR)</span>
+                                    <span class="small text-muted">Ada kolom Purchasing Document, Mat Description, dan GR Itm Qty. Qty memakai GR Itm Qty; baris GR 0 tidak di-import.</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
                     <div class="mb-3">
                         <input type="file" class="form-control" id="excelFile">
                     </div>
                     <div class="d-flex justify-content-end">
                         <a class="btn btn-info" id="uploadBtn">Upload File</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Khusus format baru: customer & vendor tidak ada di file --}}
+        <div class="col-12 d-none" id="grPartyCard">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="card-title mb-0">Customer &amp; Vendor per PO</h4>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">Pilih dari daftar, atau ketik nama baru lalu Enter. PO yang sudah ada di WMS terisi otomatis.</p>
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="grAllCustomer">Customer untuk semua PO</label>
+                            <select class="form-control" id="grAllCustomer"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="grAllVendor">Vendor untuk semua PO</label>
+                            <select class="form-control" id="grAllVendor"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-light" id="grApplyAll">Terapkan ke semua</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Purc Doc</th>
+                                    <th class="text-end">Item</th>
+                                    <th class="text-end">Qty GR</th>
+                                    <th style="min-width: 240px;">Customer</th>
+                                    <th style="min-width: 240px;">Vendor</th>
+                                </tr>
+                            </thead>
+                            <tbody id="grPartyBody"></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -42,9 +101,22 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    <div class="alert alert-info d-none" id="grSummary"></div>
                     <div class="table-responsive">
                         <table class="table table-striped">
-                            <thead>
+                            <thead id="theadGr" class="d-none">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Purc Doc</th>
+                                    <th>Sales Doc</th>
+                                    <th>Item</th>
+                                    <th>Material</th>
+                                    <th>Mat Description</th>
+                                    <th class="text-end">GR Itm Qty</th>
+                                    <th>Keterangan</th>
+                                </tr>
+                            </thead>
+                            <thead id="theadSap">
                                 <tr>
                                     <th>#</th>
                                     <th>Purc Doc</th>
@@ -301,6 +373,186 @@
             };
         }
 
+        /* ================= Format baru (GR/IR) ================= */
+        const CUSTOMER_NAMES = @json($customers);
+        const VENDOR_NAMES = @json($vendors);
+        const GR_COLUMNS = {
+            purc_doc: 'Purchasing Document',
+            item: 'Item',
+            material: 'Material',
+            po_item_desc: 'Mat Description',
+            sales_doc: 'Sales Doc',
+            gr_qty: 'GR Itm Qty'
+        };
+        let grParties = []; // [{purc_doc, items, qty, existing, status}]
+
+        const normHeader = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const uploadFormat = () => document.querySelector('input[name="uploadFormat"]:checked').value;
+
+        function resetUpload() {
+            DATA_STORE.clear();
+            grParties = [];
+            const isGr = uploadFormat() === 'gr';
+            document.getElementById('dataUploadFile').innerHTML = '';
+            document.getElementById('grPartyBody').innerHTML = '';
+            document.getElementById('grPartyCard').classList.add('d-none');
+            document.getElementById('grSummary').classList.add('d-none');
+            document.getElementById('theadGr').classList.toggle('d-none', !isGr);
+            document.getElementById('theadSap').classList.toggle('d-none', isGr);
+        }
+        document.querySelectorAll('input[name="uploadFormat"]').forEach(el => el.addEventListener('change', resetUpload));
+
+        function fillNameSelect(select, names, selected) {
+            select.replaceChildren(new Option('', ''));
+            const all = selected && !names.includes(selected) ? [selected, ...names] : names;
+            all.forEach(name => select.add(new Option(name, name, false, name === selected)));
+            $(select).select2({ placeholder: '-- Pilih / ketik nama --', allowClear: true, tags: true, width: '100%' });
+        }
+
+        async function postJson(url, payload) {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        }
+
+        async function handleGrFile(json) {
+            const headers = Object.keys(json[0] || {});
+            const H = {};
+            for (const key in GR_COLUMNS) H[key] = headers.find(h => normHeader(h) === normHeader(GR_COLUMNS[key]));
+
+            const missing = Object.keys(GR_COLUMNS).filter(key => !H[key]).map(key => GR_COLUMNS[key]);
+            if (missing.length) {
+                closeProgressModal();
+                Swal.fire({
+                    title: 'File bukan Format Baru (GR/IR)',
+                    html: `<div class="text-start">Kolom tidak ditemukan: <b>${escapeHtml(missing.join(', '))}</b>.<br>
+                           Jika ini file SAP lengkap, pilih <b>Format Lama</b> lalu upload lagi.</div>`,
+                    icon: 'error'
+                });
+                return;
+            }
+
+            const text = (row, key) => String(row[H[key]] ?? '').trim();
+            let skippedNoKey = 0;
+            const rows = [];
+            for (const row of json) {
+                const data = {
+                    purc_doc: text(row, 'purc_doc'),
+                    sales_doc: text(row, 'sales_doc'),
+                    item: text(row, 'item'),
+                    material: text(row, 'material'),
+                    po_item_desc: text(row, 'po_item_desc'),
+                    gr_qty: Math.trunc(toNumber(row[H.gr_qty]))
+                };
+                if (!data.purc_doc || !data.item || !data.material) { skippedNoKey++; continue; }
+                rows.push(data);
+            }
+            const importRows = rows.filter(r => r.gr_qty > 0);
+
+            const byPo = new Map();
+            importRows.forEach(r => {
+                const po = byPo.get(r.purc_doc) || { purc_doc: r.purc_doc, items: 0, qty: 0 };
+                po.items++;
+                po.qty += r.gr_qty;
+                byPo.set(r.purc_doc, po);
+            });
+            const parties = [...byPo.values()];
+
+            if (parties.length) {
+                const res = await postJson('{{ route('inbound.purchase-order-upload-gr-existing') }}', {
+                    purc_docs: parties.map(p => p.purc_doc)
+                });
+                const existing = Object.fromEntries(res.data.map(po => [po.purc_doc, po]));
+                parties.forEach(p => { p.existing = existing[p.purc_doc] || null; });
+            }
+
+            grParties = parties;
+            DATA_STORE.set(importRows);
+            renderGrTable(rows);
+            renderGrParties();
+
+            const held = rows.length - importRows.length;
+            const summary = document.getElementById('grSummary');
+            summary.textContent = `${importRows.length} baris dari ${parties.length} PO siap di-import. ${held} baris ditahan karena GR Itm Qty 0; upload lagi setelah GR terisi.`
+                + (skippedNoKey ? ` ${skippedNoKey} baris dilewati karena nomor PO, item, atau material kosong.` : '');
+            summary.classList.remove('d-none');
+            closeProgressModal();
+        }
+
+        function renderGrTable(rows) {
+            // Baris yang akan di-import ditampilkan lebih dulu
+            const sorted = [...rows.filter(r => r.gr_qty > 0), ...rows.filter(r => r.gr_qty <= 0)];
+            document.getElementById('dataUploadFile').innerHTML = sorted.map((r, i) => `
+                <tr class="${r.gr_qty > 0 ? '' : 'text-muted'}">
+                    <td>${i + 1}</td>
+                    <td>${escapeHtml(r.purc_doc)}</td>
+                    <td>${escapeHtml(r.sales_doc)}</td>
+                    <td>${escapeHtml(r.item)}</td>
+                    <td>${escapeHtml(r.material)}</td>
+                    <td>${escapeHtml(r.po_item_desc)}</td>
+                    <td class="text-end">${r.gr_qty}</td>
+                    <td>${r.gr_qty > 0
+                        ? '<span class="badge bg-success-subtle text-success">Di-import</span>'
+                        : '<span class="badge bg-light text-muted">Ditahan - GR 0</span>'}</td>
+                </tr>`).join('');
+        }
+
+        function renderGrParties() {
+            const body = document.getElementById('grPartyBody');
+            body.innerHTML = grParties.map((p, i) => `
+                <tr>
+                    <td class="fw-semibold">${escapeHtml(p.purc_doc)}
+                        ${p.existing ? `<div class="small fw-normal ${p.existing.status === 'cancel' ? 'text-danger' : 'text-muted'}">${p.existing.status === 'cancel' ? 'PO sudah di-cancel, akan dilewati' : 'Sudah ada di WMS'}</div>` : ''}</td>
+                    <td class="text-end">${p.items}</td>
+                    <td class="text-end">${p.qty.toLocaleString('id-ID')}</td>
+                    ${p.existing
+                        ? `<td>${escapeHtml(p.existing.customer || '-')}</td><td>${escapeHtml(p.existing.vendor || '-')}</td>`
+                        : `<td><select class="form-control" data-party="customer" data-index="${i}"></select></td>
+                           <td><select class="form-control" data-party="vendor" data-index="${i}"></select></td>`}
+                </tr>`).join('');
+            body.querySelectorAll('select').forEach(el =>
+                fillNameSelect(el, el.dataset.party === 'customer' ? CUSTOMER_NAMES : VENDOR_NAMES));
+            document.getElementById('grPartyCard').classList.toggle('d-none', grParties.length === 0);
+            fillNameSelect(document.getElementById('grAllCustomer'), CUSTOMER_NAMES);
+            fillNameSelect(document.getElementById('grAllVendor'), VENDOR_NAMES);
+        }
+
+        document.getElementById('grApplyAll').addEventListener('click', () => {
+            const chosen = {
+                customer: document.getElementById('grAllCustomer').value,
+                vendor: document.getElementById('grAllVendor').value
+            };
+            document.querySelectorAll('#grPartyBody select').forEach(el => {
+                const name = chosen[el.dataset.party];
+                if (!name) return;
+                if (![...el.options].some(o => o.value === name)) el.add(new Option(name, name));
+                $(el).val(name).trigger('change');
+            });
+        });
+
+        /* Gabungkan customer & vendor pilihan ke tiap baris. null = masih ada PO yang belum diisi. */
+        function buildGrPayload() {
+            const names = {};
+            document.querySelectorAll('#grPartyBody select').forEach(el => {
+                const purcDoc = grParties[el.dataset.index].purc_doc;
+                names[purcDoc] = { ...names[purcDoc], [`${el.dataset.party}_name`]: el.value.trim() };
+            });
+            const incomplete = Object.keys(names).filter(po => !names[po].customer_name || !names[po].vendor_name);
+            if (incomplete.length) {
+                Swal.fire('Customer / vendor belum lengkap', 'Lengkapi untuk PO: ' + escapeHtml(incomplete.join(', ')), 'warning');
+                return null;
+            }
+            return DATA_STORE.get().map(row => ({ ...row, ...names[row.purc_doc] }));
+        }
+
         /* ================= Upload / Parse flow (2 tahap modal) ================= */
         DATA_STORE.clear();
 
@@ -312,6 +564,8 @@
                 Swal.fire('File belum dipilih', 'Silakan pilih file Excel terlebih dahulu.', 'warning');
                 return;
             }
+
+            resetUpload();
 
             // Tahap 1: Tampilkan spinner, lalu beri waktu browser untuk render
             showBusyModal('Membaca & menyiapkan file…');
@@ -378,6 +632,11 @@
                         raw: true, // angka/tanggal tetap mentah, kita olah sendiri
                         blankrows: false
                     });
+
+                    if (uploadFormat() === 'gr') {
+                        await handleGrFile(json);
+                        return;
+                    }
 
                     // === 2) Helper: normalisasi & ambil kolom (toleran variasi header)
                     const norm = s => String(s || "").trim().replace(/\s+/g, ' ').replace(/\.$/, '')
@@ -447,7 +706,8 @@
                     if (missing.length) {
                         closeProgressModal();
                         const foundHeaders = Object.keys(json[0] || {});
-                        const detail = missing.map(c =>
+                        const isGrFile = foundHeaders.some(h => normHeader(h) === normHeader(GR_COLUMNS.gr_qty));
+                        const detail = (isGrFile ? '<div class="text-start mb-2">File ini sepertinya <b>Format Baru (GR/IR)</b>. Ganti pilihan format lalu upload lagi.</div>' : '') + missing.map(c =>
                             `<div class="text-start mb-1">• Kolom <b>${escapeHtml(c.label)}</b> tidak ditemukan — nama yang diterima: ${c.aliases.map(a => `"${escapeHtml(a)}"`).join(', ')}</div>`
                         ).join('');
                         Swal.fire({
@@ -569,14 +829,15 @@
         });
 
         /* ================= Import: kirim per-batch dari sessionStorage ================= */
-        async function sendBatchAjax(batch, batchNumber) {
+        async function sendBatchAjax(batch, batchNumber, url) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), BATCH_TIMEOUT_MS);
             try {
-                const res = await fetch(`{{ route('inbound.purchase-order-upload-process') }}`, {
+                const res = await fetch(url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
                     body: JSON.stringify({
@@ -627,11 +888,22 @@
             }).then(async (t) => {
                 if (!t.value) return;
 
-                const allData = DATA_STORE.get() || [];
+                const isGr = uploadFormat() === 'gr';
+                let allData = DATA_STORE.get() || [];
                 if (!allData.length) {
-                    Swal.fire('Tidak ada data', 'Silakan upload & parse file terlebih dahulu.', 'info');
+                    Swal.fire('Tidak ada data', isGr
+                        ? 'Upload file terlebih dahulu. Baris dengan GR Itm Qty 0 tidak di-import.'
+                        : 'Silakan upload & parse file terlebih dahulu.', 'info');
                     return;
                 }
+                if (isGr) {
+                    allData = buildGrPayload();
+                    if (!allData) return;
+                }
+                const url = isGr
+                    ? '{{ route('inbound.purchase-order-upload-gr-process') }}'
+                    : '{{ route('inbound.purchase-order-upload-process') }}';
+                const result = { created: 0, updated: 0, unchanged: 0, cancelled: 0 };
 
                 const total = allData.length;
                 const batchSize = 250; // Kurangi dari 1000 ke 250 agar server tidak timeout
@@ -643,7 +915,8 @@
                 try {
                     for (let i = 0; i < total; i += batchSize) {
                         const batch = allData.slice(i, i + batchSize);
-                        await sendBatchAjax(batch, Math.floor(i / batchSize) + 1);
+                        const res = await sendBatchAjax(batch, Math.floor(i / batchSize) + 1, url);
+                        for (const key in result) result[key] += res.result?.[key] ?? 0;
                         sent += batch.length;
                         updateProgressModal(sent, total);
                         await nextFrame();
@@ -651,7 +924,10 @@
                     closeProgressModal();
                     Swal.fire({
                         title: 'Success!',
-                        text: 'Import Purchase Order successfully!',
+                        text: isGr
+                            ? `${result.created} item baru, ${result.updated} item qty bertambah, ${result.unchanged} item tidak berubah`
+                                + (result.cancelled ? `, ${result.cancelled} item dilewati karena PO sudah di-cancel` : '') + '.'
+                            : 'Import Purchase Order successfully!',
                         icon: 'success',
                         confirmButtonText: 'OK',
                         customClass: {

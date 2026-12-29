@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -75,7 +77,9 @@ class InboundController extends Controller
     public function purchaseOrderUpload(): View
     {
         $title = "Purchase Order";
-        return view('inbound.purchase-order.upload', compact('title'));
+        $vendors = Vendor::orderBy('name')->pluck('name')->unique()->values();
+        $customers = Customer::orderBy('name')->pluck('name')->unique()->values();
+        return view('inbound.purchase-order.upload', compact('title', 'vendors', 'customers'));
     }
 
     public function purchaseOrderManualCreate(): View
@@ -233,8 +237,133 @@ class InboundController extends Controller
     }
 
     /**
-     * @throws GuzzleException
+     * PO dari daftar yang sudah ada di WMS, supaya customer & vendor tidak perlu dipilih ulang.
      */
+    public function purchaseOrderUploadGrExisting(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $request->validate(['purc_docs' => 'required|array', 'purc_docs.*' => 'string']);
+
+        $purchaseOrders = PurchaseOrder::with('customer', 'vendor')
+            ->whereIn('purc_doc', $request->post('purc_docs'))
+            ->get()
+            ->map(fn($po) => [
+                'purc_doc' => $po->purc_doc,
+                'customer' => $po->customer?->name,
+                'vendor'   => $po->vendor?->name,
+                'status'   => $po->status,
+            ]);
+
+        return response()->json(['status' => true, 'data' => $purchaseOrders]);
+    }
+
+    /**
+     * Import format baru (GR/IR). File tidak punya qty PO, harga, customer, dan vendor:
+     * qty memakai GR Itm Qty, customer & vendor dipilih per PO di halaman upload.
+     */
+    public function purchaseOrderUploadGrProcess(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $request->validate([
+            'purchaseOrder'                 => 'required|array',
+            'purchaseOrder.*.purc_doc'      => 'required|string|max:255',
+            'purchaseOrder.*.item'          => 'required|integer',
+            'purchaseOrder.*.material'      => 'required|string|max:255',
+            'purchaseOrder.*.po_item_desc'  => 'nullable|string|max:255',
+            'purchaseOrder.*.sales_doc'     => 'nullable|string|max:255',
+            'purchaseOrder.*.gr_qty'        => 'required|integer|min:1',
+            'purchaseOrder.*.customer_name' => 'nullable|string|max:255',
+            'purchaseOrder.*.vendor_name'   => 'nullable|string|max:255',
+        ]);
+
+        try {
+            $result = DB::transaction(fn() => $this->importGrRows(collect($request->post('purchaseOrder'))));
+            Log::channel('inbound_po')->info('PO GR Upload Processed', ['user_id' => Auth::id(), ...$result]);
+
+            return response()->json(['status' => true, 'result' => $result], 201);
+        } catch (ValidationException $err) {
+            throw $err;
+        } catch (\Throwable $err) {
+            Log::channel('inbound_po')->error('PO GR Upload Failed: ' . $err->getMessage(), ['trace' => $err->getTraceAsString()]);
+
+            return response()->json([
+                'status'  => false,
+                'message' => 'Terjadi kesalahan saat memproses data. Coba lagi atau hubungi admin.',
+            ], 500);
+        }
+    }
+
+    private function importGrRows(Collection $rows): array
+    {
+        $result = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'cancelled' => 0];
+
+        foreach ($rows->groupBy('purc_doc') as $purcDoc => $items) {
+            $purcDoc = (string) $purcDoc;
+            $po = PurchaseOrder::where('purc_doc', $purcDoc)->lockForUpdate()->first();
+
+            if ($po?->status === 'cancel') {
+                $result['cancelled'] += $items->count();
+                continue;
+            }
+
+            if (!$po) {
+                $customerName = trim((string) ($items->first()['customer_name'] ?? ''));
+                $vendorName = trim((string) ($items->first()['vendor_name'] ?? ''));
+                if ($customerName === '' || $vendorName === '') {
+                    throw ValidationException::withMessages([
+                        'purchaseOrder' => "Customer dan vendor untuk PO {$purcDoc} belum dipilih.",
+                    ]);
+                }
+
+                $po = PurchaseOrder::create([
+                    'purc_doc'    => $purcDoc,
+                    'customer_id' => Customer::firstOrCreate(['name' => $customerName])->id,
+                    'vendor_id'   => Vendor::firstOrCreate(['name' => $vendorName])->id,
+                    'status'      => 'new',
+                    'created_by'  => Auth::id(),
+                ]);
+            }
+
+            $hasNewQty = false;
+            foreach ($items as $item) {
+                $grQty = (int) $item['gr_qty'];
+                $detail = PurchaseOrderDetail::where('purchase_order_id', $po->id)->where('item', $item['item'])->first();
+
+                if (!$detail) {
+                    $this->storePurchaseOrderDetail($po, [
+                        'sales_doc'           => $item['sales_doc'] ?? null,
+                        'item'                => $item['item'],
+                        'material'            => str_replace('.', '', trim($item['material'])),
+                        'po_item_desc'        => trim((string) ($item['po_item_desc'] ?? '')) ?: '-',
+                        'prod_hierarchy_desc' => '-',
+                        'vendor_name'         => $po->vendor?->name,
+                        'customer_name'       => $po->customer?->name,
+                        'po_item_qty'         => $grQty,
+                        'without_price'       => true,
+                        'net_order_price'     => 0,
+                    ]);
+                    $result['created']++;
+                    $hasNewQty = true;
+                } elseif ($grQty > $detail->po_item_qty) {
+                    // GR bertambah: buka lagi item-nya agar selisih qty bisa di-QC.
+                    // Qty tidak pernah diturunkan, karena bisa jadi sudah di-QC / put away.
+                    $detail->update(['po_item_qty' => $grQty, 'status' => 'new']);
+                    $result['updated']++;
+                    $hasNewQty = true;
+                } else {
+                    $result['unchanged']++;
+                }
+            }
+
+            if ($hasNewQty) {
+                $this->refreshPurchaseOrderTotals($po->id);
+                // PO yang sudah selesai harus muncul lagi di daftar QC
+                if ($po->status === 'done') {
+                    $po->update(['status' => 'process']);
+                }
+            }
+        }
+
+        return $result;
+    }
 
     /**
      * Generate random 6-digit Sales Doc yang unik
@@ -263,7 +392,9 @@ class InboundController extends Controller
             ->where('date', $formattedDate)
             ->first();
 
-        if ($checkCurrencyDate === null) {
+        if ($item['without_price'] ?? false) {
+            $usdToIdr = 1.0; // tidak ada harga, jadi tidak perlu ambil kurs
+        } elseif ($checkCurrencyDate === null) {
             $client = new Client([
                 'base_uri'        => 'https://api.frankfurter.app/',
                 'timeout'         => 5, // batasi tunggu respons — tanpa ini request bisa hang selamanya
@@ -329,12 +460,17 @@ class InboundController extends Controller
             'price_date'            => $formattedDate,
         ]);
 
-        $query        = PurchaseOrderDetail::where('purchase_order_id', $checkPO->id);
+        $this->refreshPurchaseOrderTotals($checkPO->id);
+    }
+
+    private function refreshPurchaseOrderTotals(int $purchaseOrderId): void
+    {
+        $query        = PurchaseOrderDetail::where('purchase_order_id', $purchaseOrderId);
         $salesDocsQty = (clone $query)->distinct('sales_doc')->count();
         $materialQty  = (clone $query)->distinct('material')->count();
         $itemQty      = (clone $query)->sum('po_item_qty');
 
-        PurchaseOrder::where('id', $checkPO->id)->update([
+        PurchaseOrder::where('id', $purchaseOrderId)->update([
             'sales_doc_qty' => $salesDocsQty,
             'material_qty'  => $materialQty,
             'item_qty'      => $itemQty,
