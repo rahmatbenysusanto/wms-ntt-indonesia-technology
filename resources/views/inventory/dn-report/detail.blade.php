@@ -30,60 +30,43 @@
         {{-- Header Info --}}
         <div class="col-12">
             <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h4 class="card-title mb-0">Info DN</h4>
-                    <span
-                        class="badge fs-6 {{ match ($report->status) {
-                            'released' => 'bg-secondary',
-                            'handed_to_movers' => 'bg-warning',
-                            'on_delivery' => 'bg-primary',
-                            'signed' => 'bg-info',
-                            'returned' => 'bg-success',
-                            'received_by_client' => 'bg-success',
-                            default => 'bg-secondary',
-                        } }}">{{ \App\Models\DnReport::STATUS_LABELS[$report->status] ?? $report->status }}</span>
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <h4 class="card-title mb-0">{{ $report->no_dn ?: 'DN Information' }}</h4>
+                        <span
+                            class="badge {{ \App\Models\DnReport::STATUS_BADGES[$report->status] ?? 'bg-secondary' }}">{{ \App\Models\DnReport::STATUS_LABELS[$report->status] ?? $report->status }}</span>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="{{ route('inventory.dn-report') }}" class="btn btn-light btn-sm">
+                            <i class="mdi mdi-arrow-left"></i> Back
+                        </a>
+                        <a href="{{ route('inventory.dn-report.edit', ['id' => $report->id]) }}"
+                            class="btn btn-soft-secondary btn-sm">
+                            <i class="mdi mdi-pencil"></i> Edit
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">No STTB</label>
-                            <strong>{{ $report->no_sttb ?? '-' }}</strong>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">No BP</label>
-                            <strong>{{ $report->no_bp ?? '-' }}</strong>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">No DN</label>
-                            <strong>{{ $report->no_dn ?? '-' }}</strong>
-                            @foreach ($report->files->pluck('no_dn')->filter()->unique()->diff([$report->no_dn]) as $extraDn)
-                                <div><strong>{{ $extraDn }}</strong></div>
-                            @endforeach
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">Client</label>
-                            <strong>{{ $report->customer->name ?? '-' }}</strong>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">City</label>
-                            <strong>{{ $report->city ?? '-' }}</strong>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">Created By</label>
-                            <strong>{{ $report->createdBy->name ?? '-' }}</strong>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">Created At</label>
-                            <strong>{{ $report->created_at->format('d M Y H:i') }}</strong>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="text-muted d-block">Updated By</label>
-                            <strong>{{ $report->updatedBy->name ?? '-' }}</strong>
-                        </div>
-                        <div class="col-12 mb-2">
-                            <label class="text-muted d-block">Note</label>
-                            <strong>{{ $report->note ?? '-' }}</strong>
-                        </div>
+                    @php
+                        $dnNumbers = collect([$report->no_dn])->merge($report->files->pluck('no_dn'))->filter()->unique();
+                        $info = [
+                            'No DN' => $dnNumbers->implode("\n"),
+                            'No STTB' => $report->no_sttb,
+                            'No BP' => $report->no_bp,
+                            'Client' => $report->customer->name ?? null,
+                            'City' => $report->city,
+                            'Created' => $report->created_at->format('d M Y H:i') . "\n" . ($report->createdBy->name ?? ''),
+                            'Updated By' => $report->updatedBy->name ?? null,
+                            'Note' => $report->note,
+                        ];
+                    @endphp
+                    <div class="row g-3">
+                        @foreach ($info as $label => $value)
+                            <div class="col-6 col-md-3">
+                                <div class="text-muted small mb-1">{{ $label }}</div>
+                                <div class="fw-medium text-break">{!! nl2br(e($value ?: '-')) !!}</div>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
             </div>
@@ -98,11 +81,12 @@
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table align-middle mb-0">
-                            <thead>
+                            <thead class="table-light">
                                 <tr>
                                     <th>Stage</th>
                                     <th>Date</th>
-                                    <th>By</th>
+                                    <th>PIC</th>
+                                    <th>Updated By</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -114,24 +98,9 @@
                                             {{ $label }}
                                         </td>
                                         <td>{{ $stages[$key]['at']?->format('d M Y H:i') ?? '-' }}</td>
-                                        <td>
-                                            {{ $stages[$key]['by']->name ?? '-' }}
-                                            @if ($key === 'handed_to_movers' && $report->handed_to_movers_pic)
-                                                <div class="small text-muted">PIC: {{ $report->handed_to_movers_pic }}</div>
-                                            @endif
-                                            @if ($key === 'on_delivery' && $report->on_delivery_pic)
-                                                <div class="small text-muted">PIC: {{ $report->on_delivery_pic }}</div>
-                                            @endif
-                                            @if ($key === 'signed' && $report->signed_pic)
-                                                <div class="small text-muted">Signed By: {{ $report->signed_pic }}</div>
-                                            @endif
-                                            @if ($key === 'returned' && $report->received_by_name)
-                                                <div class="small text-muted">Received by: {{ $report->received_by_name }}</div>
-                                            @endif
-                                            @if ($key === 'received_by_client' && $report->received_by_client_pic)
-                                                <div class="small text-muted">Received by: {{ $report->received_by_client_pic }}</div>
-                                            @endif
+                                        <td>{{ (isset(\App\Models\DnReport::PIC_FIELDS[$key]) ? $report->{\App\Models\DnReport::PIC_FIELDS[$key]} : null) ?: '-' }}
                                         </td>
+                                        <td>{{ $stages[$key]['by']->name ?? '-' }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -183,7 +152,7 @@
                         <div class="text-muted small mb-3">Belum ada scan diupload.</div>
                     @endforelse
 
-                    <form id="scanForm" action="{{ route('inventory.dn-report.upload-scan') }}" method="POST"
+                    <form id="scanForm" class="bg-light rounded p-3 mt-3" action="{{ route('inventory.dn-report.upload-scan') }}" method="POST"
                         enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="id" value="{{ $report->id }}">
@@ -203,12 +172,6 @@
                     </form>
                 </div>
             </div>
-        </div>
-
-        <div class="col-12">
-            <a href="{{ route('inventory.dn-report') }}" class="btn btn-light">
-                <i class="mdi mdi-arrow-left"></i> Kembali
-            </a>
         </div>
     </div>
 @endsection

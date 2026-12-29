@@ -33,25 +33,32 @@
                         @endif
 
                         <div class="row g-3">
+                            <div class="col-12">
+                                <h6 class="mb-0">Document Number</h6>
+                                <small class="text-muted">Fill in at least one number.</small>
+                            </div>
                             <div class="col-md-4">
                                 <label class="form-label">No STTB</label>
                                 <input type="text" class="form-control" name="no_sttb"
                                     value="{{ old('no_sttb', $report->no_sttb ?? '') }}"
-                                    placeholder="Free text">
+                                    placeholder="Optional">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">No BP</label>
                                 <input type="text" class="form-control" name="no_bp"
                                     value="{{ old('no_bp', $report->no_bp ?? '') }}"
-                                    placeholder="Free text">
+                                    placeholder="Optional">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">No DN</label>
                                 <input type="text" class="form-control" name="no_dn"
                                     value="{{ old('no_dn', $report->no_dn ?? '') }}"
-                                    placeholder="Free text">
+                                    placeholder="Optional">
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-12 border-top pt-3">
+                                <h6 class="mb-0">Destination</h6>
+                            </div>
+                            <div class="col-md-4">
                                 <label class="form-label">Client</label>
                                 <select class="form-control select2Client" name="customer_id" id="customerId">
                                     <option value="">-- Select Client --</option>
@@ -62,18 +69,23 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label">City</label>
                                 <input type="text" class="form-control" name="city" id="city"
                                     value="{{ old('city', $report->city ?? '') }}" placeholder="Destination city">
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label">Released At</label>
                                 <input type="datetime-local" class="form-control" name="released_at"
                                     value="{{ old('released_at', $report?->released_at?->format('Y-m-d\TH:i')) }}">
-                                <small class="text-muted">Kosongkan untuk pakai waktu sekarang.</small>
+                                @unless ($isEdit)
+                                    <small class="text-muted">Leave empty to use the current time.</small>
+                                @endunless
                             </div>
                             @if ($isEdit)
+                                <div class="col-12 border-top pt-3">
+                                    <h6 class="mb-0">PIC per Stage</h6>
+                                </div>
                                 @foreach ([
                                     'handed_to_movers_pic' => 'Mover PIC',
                                     'on_delivery_pic' => 'Delivery PIC / Driver',
@@ -88,7 +100,7 @@
                                     </div>
                                 @endforeach
                             @endif
-                            <div class="col-12">
+                            <div class="col-12 border-top pt-3">
                                 <label class="form-label">Note</label>
                                 <textarea class="form-control" name="note" rows="3">{{ old('note', $report->note ?? '') }}</textarea>
                             </div>

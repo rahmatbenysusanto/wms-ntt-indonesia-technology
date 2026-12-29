@@ -75,19 +75,31 @@
             </div>
         </div>
 
+        @php
+            $isFiltered = collect(request()->only('no_sttb', 'no_bp', 'no_dn', 'client', 'status'))->filter()->isNotEmpty();
+            $stageColumns = [
+                'handed_to_movers' => 'To Movers',
+                'on_delivery' => 'On Delivery',
+                'signed' => 'Signed',
+                'returned' => 'Returned',
+                'received_by_client' => 'Received',
+            ];
+        @endphp
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h4 class="card-title mb-0">DN Report</h4>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h4 class="card-title mb-0">DN List
+                            <span class="text-muted fw-normal fs-13 ms-1">{{ number_format($reports->total()) }} data</span>
+                        </h4>
                         <div class="d-flex gap-2">
                             <a href="{{ route('inventory.dn-report.download-excel', request()->query()) }}"
-                                class="btn btn-success btn-sm">
-                                <i class="mdi mdi-file-excel"></i> Download Excel
+                                class="btn btn-soft-success btn-sm" title="Download Excel">
+                                <i class="mdi mdi-file-excel"></i> Excel
                             </a>
                             <a href="{{ route('inventory.dn-report.download-pdf', request()->query()) }}"
-                                class="btn btn-danger btn-sm">
-                                <i class="mdi mdi-file-pdf-box"></i> Download PDF
+                                class="btn btn-soft-danger btn-sm" title="Download PDF">
+                                <i class="mdi mdi-file-pdf-box"></i> PDF
                             </a>
                             <a href="{{ route('inventory.dn-report.create') }}" class="btn btn-primary btn-sm">
                                 <i class="mdi mdi-plus"></i> Create DN Report
@@ -95,27 +107,19 @@
                         </div>
                     </div>
                 </div>
-                <div class="card-body">
+                <div class="card-body border-bottom">
                     <form action="{{ url()->current() }}" method="GET">
-                        <div class="row g-2">
-                            <div class="col-md-2">
-                                <label class="form-label">No STTB</label>
-                                <input type="text" class="form-control" name="no_sttb"
-                                    value="{{ request()->get('no_sttb') }}" placeholder="No STTB">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">No BP</label>
-                                <input type="text" class="form-control" name="no_bp"
-                                    value="{{ request()->get('no_bp') }}" placeholder="No BP">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">No DN</label>
-                                <input type="text" class="form-control" name="no_dn"
-                                    value="{{ request()->get('no_dn') }}" placeholder="No DN">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">Client</label>
-                                <select class="form-control select2Client" name="client">
+                        <div class="row g-2 align-items-end">
+                            @foreach (['no_dn' => 'No DN', 'no_sttb' => 'No STTB', 'no_bp' => 'No BP'] as $field => $label)
+                                <div class="col-6 col-md-4 col-xl-2">
+                                    <label class="form-label" for="filter_{{ $field }}">{{ $label }}</label>
+                                    <input type="text" class="form-control" id="filter_{{ $field }}"
+                                        name="{{ $field }}" value="{{ request()->get($field) }}" placeholder="Search...">
+                                </div>
+                            @endforeach
+                            <div class="col-6 col-md-4 col-xl-2">
+                                <label class="form-label" for="filter_client">Client</label>
+                                <select class="form-control select2Client" id="filter_client" name="client">
                                     <option value="">-- Select Client --</option>
                                     @foreach ($customer as $item)
                                         <option value="{{ $item->id }}"
@@ -124,159 +128,135 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
-                                <label class="form-label">Status</label>
-                                <select class="form-control" name="status">
-                                    <option value="">-- All Status --</option>
-                                    <option value="completed" {{ request()->get('status') == 'completed' ? 'selected' : '' }}>
-                                        Completed</option>
-                                    <option value="incomplete" {{ request()->get('status') == 'incomplete' ? 'selected' : '' }}>
-                                        Incomplete</option>
-                                    @foreach (\App\Models\DnReport::STATUS_LABELS as $value => $label)
-                                        <option value="{{ $value }}"
-                                            {{ request()->get('status') == $value ? 'selected' : '' }}>{{ $label }}
-                                        </option>
+                            <div class="col-6 col-md-4 col-xl-2">
+                                <label class="form-label" for="filter_status">Status</label>
+                                <select class="form-select" id="filter_status" name="status">
+                                    <option value="">All Status</option>
+                                    @foreach (['completed' => 'Completed', 'incomplete' => 'Incomplete'] as $value => $label)
+                                        <option value="{{ $value }}" {{ $activeStatus == $value ? 'selected' : '' }}>
+                                            {{ $label }}</option>
                                     @endforeach
+                                    <optgroup label="By stage">
+                                        @foreach (\App\Models\DnReport::STATUS_LABELS as $value => $label)
+                                            <option value="{{ $value }}" {{ $activeStatus == $value ? 'selected' : '' }}>
+                                                {{ $label }}</option>
+                                        @endforeach
+                                    </optgroup>
                                 </select>
                             </div>
-                            <div class="col-md-2 d-flex align-items-end">
-                                <button type="submit" class="btn btn-primary w-100">Filter</button>
+                            <div class="col-6 col-md-4 col-xl-2 d-flex gap-2">
+                                <button type="submit" class="btn btn-primary flex-grow-1">Filter</button>
+                                @if ($isFiltered)
+                                    <a href="{{ route('inventory.dn-report') }}" class="btn btn-light">Reset</a>
+                                @endif
                             </div>
                         </div>
                     </form>
                 </div>
-            </div>
-        </div>
-
-        <div class="col-12">
-            <div class="card">
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-striped align-middle">
-                            <thead>
+                        <table class="table table-hover align-top mb-0">
+                            <thead class="table-light text-nowrap">
                                 <tr>
                                     <th>#</th>
-                                    <th>No STTB</th>
-                                    <th>No BP</th>
-                                    <th>No DN</th>
+                                    <th>Document</th>
                                     <th>Client</th>
-                                    <th>City</th>
-                                    <th class="text-center">Status</th>
-                                    <th>Mover PIC</th>
-                                    <th>On Delivery</th>
-                                    <th>Signed At</th>
-                                    <th>Returned At</th>
-                                    <th>Received by Client</th>
-                                    <th>Scan</th>
-                                    <th>Action</th>
+                                    <th>Status</th>
+                                    @foreach ($stageColumns as $label)
+                                        <th>{{ $label }}</th>
+                                    @endforeach
+                                    <th class="text-end position-sticky end-0">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse ($reports as $index => $item)
                                     <tr>
-                                        <td>{{ $reports->firstItem() + $index }}</td>
-                                        <td>{{ $item->no_sttb ?? '-' }}</td>
-                                        <td>{{ $item->no_bp ?? '-' }}</td>
-                                        <td>
-                                            {{ $item->no_dn ?? '-' }}
+                                        <td class="text-muted">{{ $reports->firstItem() + $index }}</td>
+                                        <td class="text-nowrap">
+                                            <a href="{{ route('inventory.dn-report.detail', ['id' => $item->id]) }}"
+                                                class="fw-semibold">{{ $item->no_dn ?: '(No DN)' }}</a>
                                             @foreach ($item->files->pluck('no_dn')->filter()->unique()->diff([$item->no_dn]) as $extraDn)
-                                                <div>{{ $extraDn }}</div>
+                                                <div class="fw-semibold">{{ $extraDn }}</div>
                                             @endforeach
+                                            @if ($item->no_sttb)
+                                                <div class="small text-muted">STTB: {{ $item->no_sttb }}</div>
+                                            @endif
+                                            @if ($item->no_bp)
+                                                <div class="small text-muted">BP: {{ $item->no_bp }}</div>
+                                            @endif
                                         </td>
-                                        <td>{{ $item->customer->name ?? '-' }}</td>
-                                        <td>{{ $item->city ?? '-' }}</td>
-                                        <td class="text-center">
-                                            @php
-                                                $badge = match ($item->status) {
-                                                    'released' => 'bg-secondary',
-                                                    'handed_to_movers' => 'bg-warning',
-                                                    'on_delivery' => 'bg-primary',
-                                                    'signed' => 'bg-info',
-                                                    'returned' => 'bg-success',
-                                                    'received_by_client' => 'bg-success',
-                                                    default => 'bg-secondary',
-                                                };
-                                            @endphp
+                                        <td style="min-width: 110px;">
+                                            {{ $item->customer->name ?? '-' }}
+                                            @if ($item->city)
+                                                <div class="small text-muted">{{ $item->city }}</div>
+                                            @endif
+                                        </td>
+                                        <td class="text-nowrap">
                                             <span
-                                                class="badge {{ $badge }}">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</span>
-                                        </td>
-                                        <td>{{ $item->handed_to_movers_pic ?? '-' }}</td>
-                                        <td>
-                                            {{ $item->on_delivery_at?->format('d M Y H:i') ?? '-' }}
-                                            @if ($item->on_delivery_pic)
-                                                <div class="small text-muted">PIC: {{ $item->on_delivery_pic }}</div>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            {{ $item->signed_at?->format('d M Y H:i') ?? '-' }}
-                                            @if ($item->signed_pic)
-                                                <div class="small text-muted">Signed By: {{ $item->signed_pic }}</div>
-                                            @endif
-                                        </td>
-                                        <td>{{ $item->returned_at?->format('d M Y H:i') ?? '-' }}</td>
-                                        <td>
-                                            @if ($item->status === 'received_by_client')
-                                                <span class="badge bg-success-subtle text-success">Received by client</span>
-                                                <div class="small text-muted">
-                                                    {{ $item->received_by_client_at?->format('d M Y H:i') ?? '-' }}</div>
-                                                @if ($item->received_by_client_pic)
-                                                    <div class="small text-muted">PIC: {{ $item->received_by_client_pic }}</div>
-                                                @endif
-                                            @elseif ($item->status === 'returned')
-                                                <span class="badge bg-success-subtle text-success">Returned to Jakarta</span>
-                                                @if ($item->received_by_name)
-                                                    <div class="small text-muted">PIC: {{ $item->received_by_name }}</div>
-                                                @endif
-                                            @else
-                                                -
-                                            @endif
-                                        </td>
-                                        <td>
+                                                class="badge {{ \App\Models\DnReport::STATUS_BADGES[$item->status] ?? 'bg-secondary' }}">{{ \App\Models\DnReport::STATUS_LABELS[$item->status] ?? $item->status }}</span>
                                             @if ($item->files->isNotEmpty())
-                                                <a class="btn btn-outline-secondary btn-sm"
-                                                    href="{{ route('inventory.dn-report.detail', ['id' => $item->id]) }}"
-                                                    title="Lihat / download scan">
-                                                    <i class="mdi mdi-download"></i> {{ $item->files->count() }}
-                                                </a>
-                                            @else
-                                                -
+                                                <div class="small mt-1">
+                                                    <a href="{{ route('inventory.dn-report.detail', ['id' => $item->id]) }}"
+                                                        class="text-muted" title="View / download scan">
+                                                        <i class="mdi mdi-paperclip"></i> {{ $item->files->count() }} scan
+                                                    </a>
+                                                </div>
                                             @endif
                                         </td>
-                                        <td>
-                                            <div class="d-flex gap-1">
-                                                <a class="btn btn-secondary btn-sm"
+                                        @foreach ($stageColumns as $stage => $label)
+                                            @php
+                                                $at = $item->{$stage . '_at'};
+                                                $pic = $item->{\App\Models\DnReport::PIC_FIELDS[$stage]};
+                                            @endphp
+                                            <td>
+                                                @if ($at)
+                                                    <div class="text-nowrap" title="{{ $at->format('d M Y H:i') }}">
+                                                        {{ $at->format('d M Y') }}</div>
+                                                    <div class="small text-muted">{{ $at->format('H:i') }}</div>
+                                                @elseif (!$pic)
+                                                    <span class="text-muted">-</span>
+                                                @endif
+                                                @if ($pic)
+                                                    <div class="small text-muted">{{ $pic }}</div>
+                                                @endif
+                                            </td>
+                                        @endforeach
+                                        <td class="position-sticky end-0" style="background-color: var(--vz-card-bg, #fff);">
+                                            <div class="d-flex gap-1 justify-content-end">
+                                                <a class="btn btn-soft-primary btn-sm"
                                                     href="{{ route('inventory.dn-report.detail', ['id' => $item->id]) }}"
-                                                    title="Detail">
-                                                    <i class="mdi mdi-eye"></i> Detail
+                                                    title="Detail" aria-label="Detail">
+                                                    <i class="mdi mdi-eye"></i>
                                                 </a>
-                                                <a class="btn btn-warning btn-sm"
+                                                <a class="btn btn-soft-secondary btn-sm"
                                                     href="{{ route('inventory.dn-report.edit', ['id' => $item->id]) }}"
-                                                    title="Edit">
+                                                    title="Edit" aria-label="Edit">
                                                     <i class="mdi mdi-pencil"></i>
                                                 </a>
-                                                <a class="btn btn-danger btn-sm"
-                                                    onclick="deleteReport({{ $item->id }})" title="Delete">
+                                                <button type="button" class="btn btn-soft-danger btn-sm"
+                                                    onclick="deleteReport({{ $item->id }})" title="Delete"
+                                                    aria-label="Delete">
                                                     <i class="mdi mdi-delete"></i>
-                                                </a>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="14" class="text-center py-4">
-                                            <div class="text-muted">
-                                                <i class="mdi mdi-file-document-outline fs-3 d-block mb-2"></i>
-                                                No DN report data
-                                            </div>
+                                        <td colspan="10" class="text-center text-muted py-5">
+                                            <i class="mdi mdi-file-document-outline fs-1 d-block"></i>
+                                            {{ $isFiltered ? 'No DN report matches this filter' : 'No DN report data' }}
                                         </td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-                    <div class="mt-3">
-                        {{ $reports->appends(request()->query())->links() }}
-                    </div>
+                    @if ($reports->hasPages())
+                        <div class="mt-3">
+                            {{ $reports->appends(request()->query())->links('pagination::bootstrap-5') }}
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

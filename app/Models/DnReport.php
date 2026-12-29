@@ -24,6 +24,24 @@ class DnReport extends Model
     /** A DN is completed once it reaches the last stage; every earlier stage is incomplete. */
     public const COMPLETED_STATUS = 'received_by_client';
 
+    public const STATUS_BADGES = [
+        'released' => 'bg-secondary-subtle text-secondary',
+        'handed_to_movers' => 'bg-warning text-dark',
+        'on_delivery' => 'bg-primary-subtle text-primary',
+        'signed' => 'bg-info-subtle text-info',
+        'returned' => 'bg-success-subtle text-success',
+        'received_by_client' => 'bg-success',
+    ];
+
+    /** Column holding the PIC name of each stage; the release stage has none. */
+    public const PIC_FIELDS = [
+        'handed_to_movers' => 'handed_to_movers_pic',
+        'on_delivery' => 'on_delivery_pic',
+        'signed' => 'signed_pic',
+        'returned' => 'received_by_name',
+        'received_by_client' => 'received_by_client_pic',
+    ];
+
     protected $fillable = [
         'no_sttb',
         'no_bp',
