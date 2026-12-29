@@ -298,4 +298,46 @@ class DnReportTest extends TestCase
         Storage::disk('local')->assertExists('dn_scans/scan-b.pdf');
         $this->assertCount(1, $report->files()->get());
     }
+
+    public function test_index_shows_completed_and_incomplete_summary(): void
+    {
+        $customer = Customer::create(['name' => 'PT Test', 'kota' => 'Surabaya']);
+        $this->report(['no_dn' => 'DN-OPEN-1', 'customer_id' => $customer->id]);
+        $this->report(['no_dn' => 'DN-OPEN-2', 'status' => 'returned']);
+        $this->report(['no_dn' => 'DN-DONE-1', 'status' => 'received_by_client', 'customer_id' => $customer->id]);
+
+        $index = fn(array $query = []) => $this->actingAs($this->user())
+            ->withSession(['userHasMenu' => collect(['DN Report'])])
+            ->get(route('inventory.dn-report', $query))
+            ->assertOk();
+        $numbers = fn($response) => $response->viewData('reports')->pluck('no_dn')->sort()->values()->all();
+
+        $summary = $index()->viewData('summary');
+        $this->assertSame([3, 1, 2], [$summary['total'], $summary['completed'], $summary['incomplete']]);
+        $this->assertSame([33, 67], [$summary['completed_percent'], $summary['incomplete_percent']]);
+        $this->assertSame(1, $summary['stages']['returned']);
+        $this->assertSame(0, $summary['stages']['signed']);
+
+        // Selecting a card filters the table but leaves the summary intact.
+        $completed = $index(['status' => 'completed']);
+        $this->assertSame(['DN-DONE-1'], $numbers($completed));
+        $this->assertSame(3, $completed->viewData('summary')['total']);
+        $this->assertSame(['DN-OPEN-1', 'DN-OPEN-2'], $numbers($index(['status' => 'incomplete'])));
+        $this->assertSame(['DN-OPEN-2'], $numbers($index(['status' => 'returned'])));
+
+        // Other filters narrow the summary too.
+        $summary = $index(['client' => $customer->id])->viewData('summary');
+        $this->assertSame([2, 1, 1], [$summary['total'], $summary['completed'], $summary['incomplete']]);
+    }
+
+    public function test_index_summary_handles_no_data(): void
+    {
+        $summary = $this->actingAs($this->user())
+            ->withSession(['userHasMenu' => collect(['DN Report'])])
+            ->get(route('inventory.dn-report'))
+            ->assertOk()
+            ->viewData('summary');
+
+        $this->assertSame([0, 0, 0], [$summary['total'], $summary['completed_percent'], $summary['incomplete_percent']]);
+    }
 }

@@ -25,10 +25,11 @@ class DnReportController extends Controller
             ->paginate($request->get('per_page', 10))
             ->appends($request->query());
 
+        $summary = $this->statusSummary($request);
         $customer = Customer::all();
         $title = 'DN Report';
 
-        return view('inventory.dn-report.index', compact('title', 'reports', 'customer'));
+        return view('inventory.dn-report.index', compact('title', 'reports', 'customer', 'summary'));
     }
 
     public function create(): View
@@ -294,11 +295,48 @@ class DnReportController extends Controller
         return $pdf->stream('DN Report.pdf');
     }
 
+    /**
+     * Dashboard counts. Follows the client / number filters but not the status filter,
+     * so the cards keep showing the full split while one of them is selected.
+     */
+    private function statusSummary(Request $request): array
+    {
+        $counts = $this->baseQuery($request)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $total = (int) $counts->sum();
+        $completed = (int) $counts->get(DnReport::COMPLETED_STATUS, 0);
+        // Floored so 100% only shows when nothing is outstanding.
+        $completedPercent = $total > 0 ? (int) floor($completed / $total * 100) : 0;
+
+        return [
+            'total' => $total,
+            'completed' => $completed,
+            'incomplete' => $total - $completed,
+            'completed_percent' => $completedPercent,
+            'incomplete_percent' => $total > 0 ? 100 - $completedPercent : 0,
+            'stages' => collect(DnReport::STATUS_FLOW)
+                ->mapWithKeys(fn($status) => [$status => (int) $counts->get($status, 0)])
+                ->all(),
+        ];
+    }
+
     private function filteredQuery(Request $request)
+    {
+        return $this->baseQuery($request)
+            ->when($request->get('status'), fn($q, $v) => match ($v) {
+                'completed' => $q->where('status', DnReport::COMPLETED_STATUS),
+                'incomplete' => $q->where('status', '!=', DnReport::COMPLETED_STATUS),
+                default => $q->where('status', $v),
+            });
+    }
+
+    private function baseQuery(Request $request)
     {
         return DnReport::query()
             ->when($request->get('client'), fn($q, $v) => $q->where('customer_id', $v))
-            ->when($request->get('status'), fn($q, $v) => $q->where('status', $v))
             ->when($request->get('no_sttb'), fn($q, $v) => $q->where('no_sttb', 'like', "%{$v}%"))
             ->when($request->get('no_bp'), fn($q, $v) => $q->where('no_bp', 'like', "%{$v}%"))
             ->when($request->get('no_dn'), fn($q, $v) => $q->where(

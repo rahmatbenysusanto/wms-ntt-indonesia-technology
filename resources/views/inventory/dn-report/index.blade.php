@@ -15,6 +15,66 @@
             </div>
         </div>
 
+        {{-- Dashboard --}}
+        @php
+            $activeStatus = request()->get('status');
+            $statusUrl = fn($status) => route('inventory.dn-report', array_filter([
+                ...request()->except('page', 'status'),
+                'status' => $status,
+            ]));
+            $cards = [
+                ['status' => null, 'label' => 'Total DN', 'value' => $summary['total'], 'icon' => 'mdi-file-document-outline', 'color' => 'primary', 'note' => 'All DN reports'],
+                ['status' => 'completed', 'label' => 'Completed', 'value' => $summary['completed'], 'icon' => 'mdi-check-circle-outline', 'color' => 'success', 'note' => $summary['completed_percent'] . '% - received by client'],
+                ['status' => 'incomplete', 'label' => 'Incomplete', 'value' => $summary['incomplete'], 'icon' => 'mdi-progress-clock', 'color' => 'warning', 'note' => $summary['incomplete_percent'] . '% - still in process'],
+            ];
+            $maxStage = max(1, ...array_values($summary['stages']));
+        @endphp
+        <div class="col-xl-4">
+            @foreach ($cards as $card)
+                <a href="{{ $statusUrl($card['status']) }}" title="Show {{ $card['label'] }}">
+                    <div
+                        class="card card-animate mb-3 border {{ $activeStatus == $card['status'] ? 'border-' . $card['color'] : 'border-transparent' }}">
+                        <div class="card-body py-3">
+                            <div class="d-flex align-items-center">
+                                <div class="avatar-sm flex-shrink-0">
+                                    <span
+                                        class="avatar-title bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }} rounded-2 fs-2">
+                                        <i class="mdi {{ $card['icon'] }}"></i>
+                                    </span>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <p class="fw-medium text-muted mb-1">{{ $card['label'] }}</p>
+                                    <h4 class="fs-4 mb-0">{{ number_format($card['value']) }}</h4>
+                                </div>
+                                <div class="text-muted small text-end">{{ $card['note'] }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            @endforeach
+        </div>
+        <div class="col-xl-8 d-flex">
+            <div class="card flex-grow-1 mb-3">
+                <div class="card-header">
+                    <h4 class="card-title mb-0">DN by Current Status</h4>
+                </div>
+                <div class="card-body d-flex flex-column justify-content-between">
+                    @foreach ($summary['stages'] as $status => $count)
+                        <a href="{{ $statusUrl($status) }}"
+                            class="row g-2 align-items-center py-1 text-body {{ $activeStatus === $status ? 'fw-bold' : '' }}"
+                            title="{{ \App\Models\DnReport::STATUS_LABELS[$status] }}: {{ number_format($count) }} DN">
+                            <div class="col-5 col-md-4">{{ \App\Models\DnReport::STATUS_LABELS[$status] }}</div>
+                            <div class="col">
+                                <div class="bg-primary rounded-end"
+                                    style="height: 12px; width: {{ round($count / $maxStage * 100, 2) }}%;"></div>
+                            </div>
+                            <div class="col-2 col-md-1 text-end">{{ number_format($count) }}</div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
@@ -68,6 +128,10 @@
                                 <label class="form-label">Status</label>
                                 <select class="form-control" name="status">
                                     <option value="">-- All Status --</option>
+                                    <option value="completed" {{ request()->get('status') == 'completed' ? 'selected' : '' }}>
+                                        Completed</option>
+                                    <option value="incomplete" {{ request()->get('status') == 'incomplete' ? 'selected' : '' }}>
+                                        Incomplete</option>
                                     @foreach (\App\Models\DnReport::STATUS_LABELS as $value => $label)
                                         <option value="{{ $value }}"
                                             {{ request()->get('status') == $value ? 'selected' : '' }}>{{ $label }}

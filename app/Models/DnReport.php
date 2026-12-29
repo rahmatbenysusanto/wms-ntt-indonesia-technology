@@ -21,6 +21,9 @@ class DnReport extends Model
         'received_by_client' => 'Received by Client',
     ];
 
+    /** A DN is completed once it reaches the last stage; every earlier stage is incomplete. */
+    public const COMPLETED_STATUS = 'received_by_client';
+
     protected $fillable = [
         'no_sttb',
         'no_bp',
